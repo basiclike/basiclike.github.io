@@ -601,28 +601,62 @@
 
     // 형광펜: 원고의 `==문장==`은 마크다운 변환이 글자 그대로 두므로, 코드 밖의 글자에서 찾아 형광펜(mark.hl)으로 바꾼다.
     // 굵은 글씨는 결론, 형광펜은 꼭 기억할 문장으로 쓰임을 나눈다(사용자 결정, 2026-10-22)
+    // 여는 `==`와 닫는 `==`는 같은 문단 안에서 짝을 짓는다. 그 사이에 `코드`나 굵은 글씨가 끼어 글자가 여러 조각으로 나뉘어도
+    // 한 형광펜으로 묶는다(2026-12-15. 그 전에는 글자 조각마다 따로 찾아서, 사이에 `코드`가 든 형광펜은 `==`가 그대로 보이고 다른 문장에 밑줄이 그어졌다).
+    var HL_BLOCK = 'p, li, td, th, dd, dt, h4, h5, h6, summary';
+    var hlBlockOf = function (t) { return t.parentElement.closest(HL_BLOCK) || t.parentElement; };
+    var hlSkip = function (t) { return !!t.parentElement.closest('pre, code'); };
     var walker = document.createTreeWalker(lecture, NodeFilter.SHOW_TEXT, {
       acceptNode: function (n) {
-        return n.data.indexOf('==') < 0 || n.parentElement.closest('pre, code') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+        return n.data.indexOf('==') < 0 || hlSkip(n) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
       }
     });
-    var hlNodes = [];
-    while (walker.nextNode()) hlNodes.push(walker.currentNode);
-    hlNodes.forEach(function (n) {
-      var parts = n.data.split(/==([^=\n]+?)==/);
-      if (parts.length < 3) return;
-      var frag = document.createDocumentFragment();
-      parts.forEach(function (t, k) {
-        if (k % 2) {
-          var m = document.createElement('mark');
-          m.className = 'hl';
-          m.textContent = t;
-          frag.appendChild(m);
-        } else if (t) {
-          frag.appendChild(document.createTextNode(t));
+    var hlBlocks = [];
+    while (walker.nextNode()) {
+      var hlBlock = hlBlockOf(walker.currentNode);
+      if (hlBlocks.indexOf(hlBlock) < 0) hlBlocks.push(hlBlock);
+    }
+    hlBlocks.forEach(function (block) {
+      // 이 문단의 코드 밖 글자에서 `=`가 꼭 두 개인 자리를 문서 차례로 모은다
+      var tw = document.createTreeWalker(block, NodeFilter.SHOW_TEXT, {
+        acceptNode: function (t) {
+          return hlSkip(t) || hlBlockOf(t) !== block ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
         }
       });
-      n.parentNode.replaceChild(frag, n);
+      var spots = [];
+      while (tw.nextNode()) {
+        var re = /(^|[^=])==(?!=)/g, m;
+        while ((m = re.exec(tw.currentNode.data))) {
+          spots.push({ node: tw.currentNode, at: m.index + m[1].length });
+          re.lastIndex = m.index + m[1].length + 2;
+        }
+      }
+      // 앞에서부터 여는 자리와 닫는 자리를 짝짓는다. 사이가 비었거나 줄이 바뀌면 여는 자리를 글자로 두고 다음 자리부터 다시 짝짓는다
+      var pairs = [];
+      for (var i = 0; i + 1 < spots.length;) {
+        var r = document.createRange();
+        r.setStart(spots[i].node, spots[i].at + 2);
+        r.setEnd(spots[i + 1].node, spots[i + 1].at);
+        var inner = r.toString();
+        if (!inner || inner.indexOf('\n') >= 0) { i += 1; continue; }
+        pairs.push([spots[i], spots[i + 1]]);
+        i += 2;
+      }
+      // 뒤의 짝부터 바꿔야 앞의 짝이 적어 둔 자리가 그대로 남는다
+      for (var k = pairs.length - 1; k >= 0; k--) {
+        var open = pairs[k][0], close = pairs[k][1];
+        var range = document.createRange();
+        range.setStart(open.node, open.at + 2);
+        range.setEnd(close.node, close.at);
+        var mark = document.createElement('mark');
+        mark.className = 'hl';
+        mark.appendChild(range.extractContents());
+        range.insertNode(mark);
+        // 닫는 `==`는 형광펜 바로 뒤의 글자 조각 맨 앞에, 여는 `==`는 여는 조각의 끝에 남아 있다
+        var tail = open.node === close.node ? mark.nextSibling : close.node;
+        if (tail && tail.nodeType === 3 && tail.data.slice(0, 2) === '==') tail.deleteData(0, 2);
+        if (open.node.data.slice(open.at, open.at + 2) === '==') open.node.deleteData(open.at, 2);
+      }
     });
   }
   if (foldAll && folds.length) {
