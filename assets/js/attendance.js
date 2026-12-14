@@ -1,5 +1,5 @@
 // 수업 관리 화면(출석 체크, 출석 기록, 과제 확인, 학생 등록)의 동작. _layouts/class.html이 화면마다 싣고, .att의 data-att-view로 그 화면만 그린다.
-// 수업 설정과 수강생 명단은 레이아웃이 넣은 #att-data에서 읽는다(lecture/04-deploy/class.yml, _private/roster.yml).
+// 수업 설정과 수강생 명단은 레이아웃이 넣은 #att-data에서 읽는다(lecture/06-class/class.yml, lecture/06-class/_private/roster.yml).
 // 출석, 과제, 등록, 저장소는 이 브라우저(localStorage)에만 저장한다. 처음 동작은 TestClass의 출석부 v4다.
 (() => {
 const root = document.querySelector(".att");
@@ -559,7 +559,7 @@ function render() {
   saveState();
   if ($("attDesc")) $("attDesc").textContent = students.length
     ? `${CLS.name || "수업"} · 수강생 ${students.length}명 · ${SESSIONS}회차 · ${short(dateOf(0))}(${"일월화수목금토"[dateOf(0).getDay()]}) 시작 · 기록은 이 브라우저에만 남습니다`
-    : "수강생 명단이 없습니다. lecture/04-deploy/_private/roster.yml에 명단을 적고 다시 빌드합니다";
+    : "수강생 명단이 없습니다. lecture/06-class/_private/roster.yml에 명단을 적고 다시 빌드합니다";
   const a = document.activeElement;
   if (!(a && a.closest && a.closest("#panel input"))) fillPanel();
 }
