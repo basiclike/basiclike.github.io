@@ -569,7 +569,8 @@ function render() {
 // ═════════ 사건 ═════════
 document.addEventListener("click", e => {
   const t = e.target;
-  const open = t.closest("[data-open]"); if (open) return openPanel(+open.dataset.open);
+  // 사이드바의 목차(#nav-tree, #nav-groups)도 data-open을 써서, 출석부 안(.att)의 수강생만 패널을 연다
+  const open = t.closest(".att [data-open]"); if (open) return openPanel(+open.dataset.open);
   const f = t.closest("[data-filter]"); if (f) { state.statusFilter = state.statusFilter === f.dataset.filter ? null : f.dataset.filter; return render(); }
   if (t.closest("#clearFilter")) { state.statusFilter = null; return render(); }
   const set = t.closest("[data-set]");
