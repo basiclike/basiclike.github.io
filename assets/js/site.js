@@ -75,15 +75,16 @@
   if (tocOpen) tocOpen.addEventListener('click', function () { setToc(false); if (tocClose) tocClose.focus(); });
   if (root.classList.contains('toc-closed')) setToc(true);
 
-  // 강의 목차 접기·펼치기: 지금 강의 대주제는 화살표 버튼, 강의 소주제는 줄 전체가 버튼이다. 다른 강의 대주제의 화살표는 링크라 건드리지 않는다
-  document.querySelectorAll('button.tree-toggle, .unit-btn').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      var item = btn.closest('.tree-item');
-      var open = item.classList.toggle('open');
-      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-      var label = btn.getAttribute('aria-label');
-      if (label) btn.setAttribute('aria-label', label.replace(/ (접기|펼치기)$/, open ? ' 접기' : ' 펼치기'));
-    });
+  // 강의 목차 접기·펼치기: 지금 강의 대주제와 목차의 묶음은 화살표 버튼, 강의 소주제는 줄 전체가 버튼이다. 다른 강의 대주제의 화살표는 링크라 건드리지 않는다.
+  // 목차의 묶음은 목차 데이터를 받은 뒤 다시 그려지므로, 단추마다 걸지 않고 문서 전체에서 클릭을 받는다
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest && e.target.closest('button.tree-toggle, .unit-btn');
+    if (!btn) return;
+    var item = btn.closest('.tree-item');
+    var open = item.classList.toggle('open');
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    var label = btn.getAttribute('aria-label');
+    if (label) btn.setAttribute('aria-label', label.replace(/ (접기|펼치기)$/, open ? ' 접기' : ' 펼치기'));
   });
   // 로그아웃: 잠긴 강의의 비밀번호를 이 기기에 기억해 둔 경우(StatiCrypt '기억하기')에만 버튼을 보이고, 누르면 지운다
   var logout = document.querySelector('.logout-btn');
@@ -540,7 +541,7 @@
 
     // 잇는 줄: 강의 장 끝의 `> **↓ 이어서**` 인용은 상자로 두지 않고 옅은 구분선 아래 흐린 글자의 잇는 줄(go-line)로 그린다.
     // 일반 문단은 본문과, 질문 줄은 할 일과 구분되지 않아 사용자가 전용 모양을 골랐다(사용자 결정, 2026-10-26).
-    // 강의 끝의 `> **→ 다음 강의**`, `> **→ 다음 강의 대주제**`도 같은 잇는 줄로 그린다. 정리 상자와 같은 상자라 둘이 구분되지 않았다(사용자 결정, 2026-11-03, 작업 261103-22)
+    // 강의 끝의 `> **→ 다음 강의**`, `> **→ 다음 주제**`도 같은 잇는 줄로 그린다. 정리 상자와 같은 상자라 둘이 구분되지 않았다(사용자 결정, 2026-11-03, 작업 261103-22)
     lecture.querySelectorAll('blockquote').forEach(function (q) {
       var p = q.firstElementChild, st = p && p.tagName === 'P' ? p.firstElementChild : null;
       if (!st || st.tagName !== 'STRONG' || p.firstChild !== st || !/^[↓→]/.test(st.textContent.trim())) return;
