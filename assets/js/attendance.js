@@ -1,4 +1,4 @@
-// 수업 관리 화면(출석 체크, 출석 기록, 과제 확인, 학생 등록)의 동작. 강의 일정 화면은 schedule.html이 스스로 그린다. _layouts/class.html이 화면마다 싣고, .att의 data-att-view로 그 화면만 그린다.
+// 수업 관리 화면(출석 체크, 출석 기록, 과제 확인, 학생 등록)의 동작. 수업 일정 화면은 schedule.html이 스스로 그린다. _layouts/class.html이 화면마다 싣고, .att의 data-att-view로 그 화면만 그린다.
 // 수업 설정과 수강생 명단은 레이아웃이 넣은 #att-data에서 읽는다(lecture/06-class/class.yml, lecture/06-class/_private/roster.yml).
 // 출석, 과제, 등록, 저장소는 이 브라우저(localStorage)에만 저장한다. 처음 동작은 TestClass의 출석부 v4다.
 (() => {
@@ -555,7 +555,7 @@ let toastTimer;
 function toast(msg) { $("toast").textContent = msg; $("toast").classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => $("toast").classList.remove("show"), 2600); }
 
 function render() {
-  // 강의 일정(schedule)은 schedule.html 안의 스크립트가 그린다. 여기서는 그리지 않고 머리의 설명도 덮지 않는다
+  // 수업 일정(schedule)은 schedule.html 안의 스크립트가 그린다. 여기서는 그리지 않고 머리의 설명도 덮지 않는다
   if (state.tab === "schedule") return;
   ({ check: renderCheck, record: renderRecord, tasks: () => { renderTasks(); renderRegAdmin(); }, register: renderRegister })[state.tab]();
   saveState();
