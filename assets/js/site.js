@@ -3,14 +3,14 @@
 (function () {
   var body = document.body;
 
-  // 앞서 올린 공지 등에는 준비 중 상태를 모르는 목차 스크립트가 남아 있다.
+  // 기존 공지의 목차는 강의 수만 표시한다. 준비 중인 항목에도 대주제 링크가 있다.
   var oldTree = document.querySelector('#nav-tree:not([data-pending])');
   if (oldTree) {
     var showPending = function () {
-      oldTree.querySelectorAll('a.tree-link[href="null"]').forEach(function (link) {
-        link.removeAttribute('href');
+      oldTree.querySelectorAll('a.tree-link').forEach(function (link) {
+        if (link.getAttribute('href') === 'null') link.removeAttribute('href');
         var count = link.querySelector('.count');
-        if (count) count.textContent = '준비 중';
+        if (count && count.textContent === '0') count.textContent = '준비 중';
       });
     };
     showPending();
