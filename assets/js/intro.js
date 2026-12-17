@@ -156,7 +156,7 @@
     var moved = clone(title, 14);
     if (desc) clone(desc, 62);
     // 2)와 3)은 1)이 끝나는 때(SETTLE)부터 하나씩 차례로 한다. 앞의 것이 끝난 뒤에 다음 것을 시작해, 한 번에 하나만 움직인다
-    var cards = Array.prototype.slice.call(document.querySelectorAll('.cat-cards .cat-card'), 0, 1), next = SETTLE + 200, from = next, shown = [];
+    var cards = Array.prototype.slice.call(document.querySelectorAll('.cat-cards a.cat-card'), 0, 1), next = SETTLE + 200, from = next, shown = [];
     cards.forEach(function (card) { if (skim(card, next)) { shown.push(card); next += SKIM + GAP; } });
     if (shown.length) tip(shown[0], '주제 칸을 누르면 그 주제의 강의를 볼 수 있어요', from, next - GAP - from, 'above');
     stops().forEach(function (s) { point(s[0], s[1], next, s[2]); next += POINT + GAP; });

@@ -3,6 +3,20 @@
 (function () {
   var body = document.body;
 
+  // 앞서 올린 공지 등에는 준비 중 상태를 모르는 목차 스크립트가 남아 있다.
+  var oldTree = document.querySelector('#nav-tree:not([data-pending])');
+  if (oldTree) {
+    var showPending = function () {
+      oldTree.querySelectorAll('a.tree-link[href="null"]').forEach(function (link) {
+        link.removeAttribute('href');
+        var count = link.querySelector('.count');
+        if (count) count.textContent = '준비 중';
+      });
+    };
+    showPending();
+    new MutationObserver(showPending).observe(oldTree, {childList: true});
+  }
+
   // 좁은 화면 메뉴
   var menuBtn = document.querySelector('.menu-btn');
   var overlay = document.getElementById('overlay');
@@ -331,6 +345,25 @@
       };
       var isCap = function (el) { return el && el.tagName === 'P' && el.textContent.trim().charAt(0) === '▲'; };
       var capText = function (h) { return h.replace(/^\s*(▲|&#9650;)\s*/, ''); };
+      // 마크다운의 연속된 행은 한 문단으로 나온다. 인라인 코드와 링크 안의 글자는 그대로 둔다.
+      lecture.querySelectorAll('.sx-body > p').forEach(function (p) {
+        if (!stepMark(p)) return;
+        var current = p, nodes = Array.from(p.childNodes);
+        p.replaceChildren();
+        nodes.forEach(function (node) {
+          if (node.nodeType !== 3) { current.appendChild(node); return; }
+          var lines = node.nodeValue.split(/\r?\n(?=[ \t]*[①-⑳])/);
+          if (current.lastChild && current.lastChild.nodeName === 'BR' && /^[ \t]*[①-⑳]/.test(lines[0])) lines.unshift('');
+          lines.forEach(function (line, index) {
+            if (index) {
+              if (current.lastChild && current.lastChild.nodeName === 'BR') current.lastChild.remove();
+              var next = document.createElement('p');
+              current.after(next); current = next;
+            }
+            if (line) current.appendChild(document.createTextNode(line));
+          });
+        });
+      });
       var makeSteps = function (firstStep) {
         var ol = document.createElement('ol'); ol.className = 'sx-steps';
         var p = firstStep;
