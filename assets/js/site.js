@@ -100,6 +100,163 @@
     var label = btn.getAttribute('aria-label');
     if (label) btn.setAttribute('aria-label', label.replace(/ (접기|펼치기)$/, open ? ' 접기' : ' 펼치기'));
   });
+  // 강의 목차를 옆으로 펼치기(사이트 게시 설계의 요구 사항 23, 사용자가 2026-12-18에 정함).
+  // 왼쪽 목차에는 강의 대주제만 보인다(course.css가 구워진 강의 소주제와 강의를 숨긴다). 강의 대주제를 누르면 그 오른쪽에 소주제 칸이,
+  // 소주제를 누르면 다시 그 오른쪽에 강의 칸이 본문 위에 뜬다. 마우스를 올릴 때가 아니라 누를 때만 연다.
+  // 좁은 화면(너비 1100 이하)에서는 이 칸을 쓰지 않고 예전처럼 메뉴 안에서 소주제와 강의를 접고 편다(사용자가 2026-12-18에 테스트 사이트를 휴대폰으로 보고 정함)
+  // 소주제와 강의는 목차 데이터(nav.json)의 tree에서 읽으므로, 문서에 구워진 목차가 옛 모양인 이미 올린 화면에서도 같게 움직인다
+  (function () {
+    // 목차 데이터의 주소는 사이드바의 홈 링크(사이트의 바탕 주소. "테스트 사이트"에서는 /site-test/)에서 얻는다. 모든 화면의 사이드바에 있다
+    var tree = document.getElementById('nav-tree'), brand = document.querySelector('.sidebar .brand');
+    var home = brand && brand.getAttribute('href');
+    if (!tree || !home || !window.fetch) return;
+    var NAV_URL = home.replace(/[?#].*$/, '').replace(/\/?$/, '/') + 'nav.json';
+    var CHEV = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    var LOCK = '<svg class="lock-icon" viewBox="0 0 24 24" width="13" height="13" aria-label="비밀번호 필요" role="img"><rect x="5" y="11" width="14" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+    function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+    function narrow() { return window.matchMedia('(max-width: 1100px)').matches; }
+    function pathOf(url) { try { return new URL(url, location.href).pathname; } catch (e) { return ''; } }
+
+    // 목차 데이터: 사이드바가 저장해 둔 것을 먼저 쓰고, 받은 것으로 바꾼다. 저장해 둔 것에 tree가 없으면(옛 데이터) 받을 때까지 기다린다
+    var data = null;
+    try { data = JSON.parse(localStorage.getItem('site-nav-data')); } catch (e) {}
+    var ready = fetch(NAV_URL).then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) { if (d && d.topics) data = d; return data; }).catch(function () { return data; });
+    function topicFor(li) {
+      var link = li.querySelector('.tree-row a.tree-link'), href = link && link.getAttribute('href');
+      if (!href || !data || !data.topics) return null;
+      for (var i = 0; i < data.topics.length; i++) if (!data.topics[i].external && pathOf(data.topics[i].url) === pathOf(href)) return data.topics[i];
+      return null;
+    }
+    // 지금 보는 화면의 강의 대주제, 소주제, 강의를 주소로 찾는다
+    function here() {
+      var out = { topic: null, unit: null, lec: null }, path = location.pathname;
+      if (!data || !data.topics) return out;
+      data.topics.forEach(function (t) {
+        var base = t.external ? '' : pathOf(t.url);
+        if (!base || path.indexOf(base) !== 0) return;
+        out.topic = t;
+        (t.tree || []).forEach(function (u) { u.lecs.forEach(function (l) { if (l.u && pathOf(l.u) === path) { out.unit = u; out.lec = l; } }); });
+      });
+      return out;
+    }
+    function markHere() {
+      var h = here();
+      Array.prototype.forEach.call(tree.children, function (li) { li.classList.toggle('nav-here', !!h.topic && topicFor(li) === h.topic); });
+    }
+    markHere();
+    ready.then(markHere);
+    if (window.MutationObserver) new MutationObserver(markHere).observe(tree, { childList: true });
+
+    var p1 = el('nav', 'nav-casc nav-casc1'), p2 = el('nav', 'nav-casc nav-casc2'), openLi = null;
+    p1.setAttribute('aria-label', '강의 소주제');
+    p2.setAttribute('aria-label', '강의');
+    p1.hidden = p2.hidden = true;
+    body.appendChild(p1);
+    body.appendChild(p2);
+    function place(panel, rect, left) {
+      panel.style.left = left + 'px';
+      panel.style.top = '0px';
+      panel.hidden = false;
+      panel.style.top = Math.max(12, Math.min(rect.top - 10, window.innerHeight - panel.offsetHeight - 12)) + 'px';
+    }
+    function closeAll() {
+      if (p1.hidden && p2.hidden && !openLi) return;
+      p1.hidden = p2.hidden = true;
+      openLi = null;
+      Array.prototype.forEach.call(tree.children, function (li) { li.classList.remove('nav-picked'); });
+    }
+    function openUnit(row, u, focus) {
+      Array.prototype.forEach.call(p1.querySelectorAll('.nav-casc-row'), function (r) { r.classList.toggle('nav-picked', r === row); r.setAttribute('aria-expanded', r === row ? 'true' : 'false'); });
+      var h = here();
+      p2.textContent = '';
+      var head = el('div', 'nav-casc-head');
+      head.appendChild(el('span', 'unit-code', u.code));
+      head.appendChild(el('span', '', u.name));
+      p2.appendChild(head);
+      var ul = el('ul', 'lec-list');
+      u.lecs.forEach(function (l) {
+        var item = el('li'), a = el(l.u ? 'a' : 'span', 'lec-link' + (l === h.lec ? ' current' : ''));
+        if (l.u) { a.href = l.u; if (l === h.lec) a.setAttribute('aria-current', 'page'); }
+        else { a.setAttribute('aria-disabled', 'true'); a.title = l.t + ' · 준비 중'; }
+        a.appendChild(el('span', 'lec-code', l.n + '강'));
+        a.appendChild(el('span', 'lec-name', l.t));
+        if (l.l) a.insertAdjacentHTML('beforeend', LOCK);
+        item.appendChild(a);
+        ul.appendChild(item);
+      });
+      p2.appendChild(ul);
+      place(p2, row.getBoundingClientRect(), p1.getBoundingClientRect().right + 6);
+      if (focus) { var first = p2.querySelector('a, button'); if (first) first.focus(); }
+    }
+    function openTopic(li, t, focus) {
+      var link = li.querySelector('.tree-row a.tree-link'), rect = li.querySelector('.tree-row').getBoundingClientRect(), h = here();
+      var side = document.getElementById('sidebar');
+      openLi = li;
+      p2.hidden = true;
+      Array.prototype.forEach.call(tree.children, function (x) { x.classList.toggle('nav-picked', x === li); });
+      p1.style.setProperty('--c', t.color || '');
+      p2.style.setProperty('--c', t.color || '');
+      p1.textContent = '';
+      var title = el('a', 'nav-casc-title');
+      title.href = t.url;
+      Array.prototype.forEach.call(link.querySelectorAll('img.tree-icon'), function (img) { title.appendChild(img.cloneNode(true)); });
+      title.appendChild(el('span', '', t.label));
+      title.appendChild(el('small', '', '첫 화면 열기'));
+      p1.appendChild(title);
+      t.tree.forEach(function (u) {
+        var row = el('button', 'nav-casc-row' + (u === h.unit ? ' nav-here' : ''));
+        row.type = 'button';
+        row.appendChild(el('span', 'unit-code', u.code));
+        row.appendChild(el('span', '', u.name));
+        if (u.lecs.length) {
+          row.appendChild(el('span', 'count', String(u.lecs.length)));
+          row.insertAdjacentHTML('beforeend', CHEV);
+          row.setAttribute('aria-expanded', 'false');
+          row.addEventListener('click', function (e) { e.stopPropagation(); openUnit(row, u, e.detail === 0); });
+        } else { row.appendChild(el('span', 'count', '준비 중')); row.disabled = true; }
+        p1.appendChild(row);
+      });
+      place(p1, rect, (side ? side.getBoundingClientRect().right : 0) + 8);
+      if (focus) { var first = p1.querySelector('.nav-casc-row:not(:disabled)') || title; first.focus(); }
+    }
+    // 문서 전체에서 누름을 받는다. 강의 대주제 목록은 목차 데이터를 받은 뒤 다시 그려지므로 줄마다 걸지 않는다.
+    // 새 탭으로 여는 누름(Ctrl, ⌘, Shift, 가운데 단추)과 티스토리로 가는 강의 대주제는 건드리지 않는다
+    document.addEventListener('click', function (e) {
+      var target = e.target, row = target.closest && target.closest('#nav-tree > li > .tree-row');
+      if (row && !narrow() && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.button === 0) {
+        var li = row.parentNode, link = row.querySelector('a.tree-link');
+        if (link && !li.classList.contains('ext')) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (openLi === li) { closeAll(); return; }
+          var keyboard = e.detail === 0;
+          openLi = li;
+          var t = topicFor(li);
+          if (t && t.tree) { if (t.tree.length) openTopic(li, t, keyboard); else location.href = link.href; return; }
+          ready.then(function () {
+            if (openLi !== li) return;
+            var t2 = topicFor(li);
+            if (t2 && t2.tree && t2.tree.length) openTopic(li, t2, keyboard); else location.href = link.href;
+          });
+          return;
+        }
+      }
+      if (!(target.closest && target.closest('.nav-casc'))) closeAll();
+    }, true);
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape' || !openLi) return;
+      var link = openLi.querySelector('.tree-row a.tree-link');
+      closeAll();
+      if (link) link.focus();
+    });
+    // 창의 너비가 바뀌면 칸의 자리가 맞지 않게 되므로 닫는다. 높이만 바뀔 때(휴대폰의 주소 막대가 접힐 때)는 그대로 둔다
+    var lastWidth = window.innerWidth;
+    window.addEventListener('resize', function () { if (window.innerWidth !== lastWidth) { lastWidth = window.innerWidth; closeAll(); } });
+    var sideScroll = document.querySelector('.side-nav');
+    if (sideScroll) sideScroll.addEventListener('scroll', closeAll);
+  })();
+
   // 로그아웃: 잠긴 강의의 비밀번호를 이 기기에 기억해 둔 경우(StatiCrypt '기억하기')에만 버튼을 보이고, 누르면 지운다
   var logout = document.querySelector('.logout-btn');
   try {
