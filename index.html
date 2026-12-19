@@ -14,13 +14,13 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css">
   
-  <link rel="stylesheet" href="/assets/css/site.css?v=ed0c291f78">
-  <link rel="stylesheet" href="/assets/css/lecture.css?v=ed0c291f78">
-  <link rel="stylesheet" href="/assets/css/course.css?v=ed0c291f78">
-  <link rel="stylesheet" href="/assets/css/themes/hex.css?v=ed0c291f78">
-  <link rel="stylesheet" href="/assets/css/themes/paper.css?v=ed0c291f78">
-  <link rel="stylesheet" href="/assets/css/themes/claude.css?v=ed0c291f78">
-  <link rel="stylesheet" href="/assets/css/intro.css?v=ed0c291f78">
+  <link rel="stylesheet" href="/assets/css/site.css?v=57c1425a4c">
+  <link rel="stylesheet" href="/assets/css/lecture.css?v=57c1425a4c">
+  <link rel="stylesheet" href="/assets/css/course.css?v=57c1425a4c">
+  <link rel="stylesheet" href="/assets/css/themes/hex.css?v=57c1425a4c">
+  <link rel="stylesheet" href="/assets/css/themes/paper.css?v=57c1425a4c">
+  <link rel="stylesheet" href="/assets/css/themes/claude.css?v=57c1425a4c">
+  <link rel="stylesheet" href="/assets/css/intro.css?v=57c1425a4c">
 </head>
 <body class="home">
   <a class="skip" href="#content">본문으로 건너뛰기</a>
@@ -75,7 +75,7 @@
     <div id="nav-groups" data-open="">
     </div>
     <script>(function(){
-/* 목차 데이터(nav.json)로 강의 대주제 목록, 목차의 묶음, 탭의 수를 그린다. 저장해 둔 데이터로 먼저 그리고, 받은 데이터가 다르면 다시 그린다 */
+/* 목차 데이터(nav.json)로 과목 목록, 목차의 묶음, 탭의 수를 그린다. 저장해 둔 데이터로 먼저 그리고, 받은 데이터가 다르면 다시 그린다 */
 var ul=document.getElementById('nav-tree');if(!ul)return;
 var KEY='site-nav-data',URL='/nav.json';
 var CHEV='<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -89,10 +89,103 @@ function item(t){
     li.className='tree-item';
     if(t.pending)li.setAttribute('data-outline','true');
     var link=!t.url?'<span class="tree-link" aria-disabled="true"':'<a class="tree-link" href="'+esc(t.url)+'"';
-    var toggle=t.units&&t.url?'<a class="tree-toggle" href="'+esc(t.url)+'" tabindex="-1" aria-hidden="true" title="'+esc(t.name)+' 강의 소주제와 강의 보기">'+CHEV+'</a>':'';
+    var toggle=t.units&&t.url?'<a class="tree-toggle" href="'+esc(t.url)+'" tabindex="-1" aria-hidden="true" title="'+esc(t.name)+' 챕터와 강의 보기">'+CHEV+'</a>':'';
     li.innerHTML='<div class="tree-row">'+link+' title="'+esc(t.label)+'">'+icon(t)+'<span class="tree-name">'+esc(t.label)+'</span><span class="count">'+(t.pending?'준비 중':esc(t.count))+'</span>'+(!t.url?'</span>':'</a>')+toggle+'</div>';
   }
   return li;
+}
+function catalogItem(t){
+  var li=document.createElement('li');
+  li.className='tree-item subject';
+  li.style.setProperty('--c',t.color);
+  var current=ul.getAttribute('data-open')===t.slug;
+  var label=icon(t)+'<span class="tree-name">'+esc(t.label)+'</span><span class="count">'+esc(t.count)+'</span>'+CHEV;
+  function branch(host,title,units,url,main,g){
+    g=g||t;
+    host.style.setProperty('--c',g.color||t.color);
+    var made=0;units.forEach(function(u){u.lecs.forEach(function(l){if(l.u)made++;});});
+    var row=document.createElement('div');
+    row.className='tree-row subject-part';
+    var a=document.createElement('a');
+    a.className='tree-link';
+    a.href=url;
+    a.title=title;
+    // 과정 줄에만 아이콘을 두고, 과목 줄은 이름, 강의 수 또는 준비 중, 화살표로 그린다(사용자가 2026-12-19에 정함).
+    a.innerHTML=main?label:'<span class="tree-name">'+esc(title)+'</span><span class="count">'+(made||'준비 중')+'</span>'+CHEV;
+    row.appendChild(a);
+    host.appendChild(row);
+    host.catalogTopic={name:title,label:title,url:url,color:g.color||t.color,icon:g.icon||t.icon,tree:units};
+    // 기존 목차의 챕터 버튼, 강의 목록과 접기 동작을 그대로 사용한다.
+    var mobile=document.createElement('ul');
+    mobile.className='tree-sub subject-mobile';
+    var selected=false;
+    units.forEach(function(u){
+      var part=document.createElement('li');
+      part.className='tree-item unit';
+      var label='<span class="unit-code">'+esc(u.code)+'</span><span class="unit-name">'+esc(u.name)+'</span>';
+      if(!u.lecs.length){
+        part.innerHTML='<a class="unit-heading" href="'+esc(t.url+'#unit-'+(u.id||u.code).toLowerCase())+'">'+label+'</a>';
+        mobile.appendChild(part);
+        return;
+      }
+      var button=document.createElement('button');
+      button.type='button';
+      button.className='unit-btn';
+      button.title=u.code+'. '+u.name;
+      button.innerHTML=label+CHEV;
+      var list=document.createElement('ul');
+      list.className='tree-sub lec-list'+(u.lecs.some(function(l){return Number(l.n)>=100;})?' n3':'');
+      u.lecs.forEach(function(l){
+        var item=document.createElement('li');
+        var b=document.createElement(l.u?'a':'span');
+        b.className='lec-link';
+        b.title=l.n+'강. '+l.t+(!l.u?' · 준비 중':l.l?' (비밀번호 필요)':'');
+        b.innerHTML='<span class="lec-code">'+esc(l.n)+'강</span><span class="lec-name">'+esc(l.t)+'</span>';
+        if(l.u){
+          b.href=l.u;
+          if(l.l)b.insertAdjacentHTML('beforeend','<svg class="lock-icon" viewBox="0 0 24 24" width="13" height="13" aria-label="비밀번호 필요" role="img"><rect x="5" y="11" width="14" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>');
+          if(b.pathname===location.pathname){
+            b.classList.add('current');
+            b.setAttribute('aria-current','page');
+            part.classList.add('open','nav-here');
+            selected=true;
+          }
+        } else b.setAttribute('aria-disabled','true');
+        item.appendChild(b);
+        list.appendChild(item);
+      });
+      button.setAttribute('aria-expanded',String(part.classList.contains('open')));
+      part.append(button,list);
+      mobile.appendChild(part);
+    });
+    if(selected){a.classList.add('current');host.classList.add('nav-here','open');}
+    host.appendChild(mobile);
+    var narrow=matchMedia('(max-width: 1100px)');
+    function sync(){a.setAttribute('aria-expanded',String(narrow.matches && host.classList.contains('open')));}
+    sync();
+    a.addEventListener('click',function(e){
+      if(narrow.matches && !e.ctrlKey && !e.metaKey && !e.shiftKey){
+        e.preventDefault();host.classList.toggle('open');sync();
+      }
+    });
+  }
+  if(!t.groups.length){branch(li,t.label,t.tree,t.url,true);return li;}
+  if(current)li.classList.add('open');
+  var box=document.createElement('div');
+  box.className='tree-row subject-box';
+  var toggle=document.createElement('button');
+  toggle.type='button';
+  toggle.className='tree-link tree-toggle';
+  toggle.setAttribute('aria-expanded',String(current));
+  toggle.innerHTML=label;
+  box.appendChild(toggle);
+  var sub=document.createElement('ul');sub.className='tree-sub subject-parts';
+  t.groups.forEach(function(g){
+    var part=document.createElement('li');part.className='tree-item';
+    branch(part,g.name,t.tree.filter(function(u){return u.group===g.id;}),t.url+'#'+g.id,false,g);
+    sub.appendChild(part);
+  });
+  li.append(box,sub);return li;
 }
 function group(g){
   var box=document.createElement('div');box.className='nav-group';box.setAttribute('data-group',g.id);
@@ -108,6 +201,7 @@ function render(d){
   for(var i=0;i<kids.length;i++)if(kids[i].getAttribute('data-slug')===open)own=kids[i];
   var frag=document.createDocumentFragment();
   d.topics.forEach(function(t){
+    if(t.catalog){frag.appendChild(catalogItem(t));return;}
     if(own&&t.slug===open){var c=own.querySelector('.tree-row .count');if(c)c.textContent=t.pending?'준비 중':t.count;frag.appendChild(own);}
     else frag.appendChild(item(t));
   });
@@ -162,7 +256,7 @@ if(window.fetch)fetch(URL).then(function(r){return r.ok?r.text():null;}).then(fu
       <h1 class="hero-title">BasicLike</h1>
       <p class="hero-desc">함께 공부하는 AI</p>
       <dl class="stats">
-        <div><dt>강의 대주제</dt><dd>4</dd></div>
+        <div><dt>과정</dt><dd>3</dd></div>
         <div><dt>강의</dt><dd>123</dd></div>
       </dl>
     </div>
@@ -170,93 +264,38 @@ if(window.fetch)fetch(URL).then(function(r){return r.ok?r.text():null;}).then(fu
   </section>
 
   <section class="section">
-    <div class="section-head"><h2 class="section-title">강의 대주제</h2></div>
+    <div class="section-head"><h2 class="section-title">과정</h2></div>
     <div class="cat-cards">
       
       
       
-      <a href="/010-developer-roadmap/" class="cat-card has-icon" style="--c: #4a6fa5">
+      <a href="/s001/" class="cat-card has-icon" style="--c: #4a6fa5">
         <img class="cat-card-icon img-main" src="/assets/img/topics/book.svg" alt="" loading="lazy"><img class="cat-card-icon img-ink" src="/assets/img/topics-ink/book.svg" alt="" loading="lazy"><img class="cat-card-icon img-claude" src="/assets/img/topics-claude/book.svg" alt="" loading="lazy"><span class="cat-card-text">
-        <span class="cat-card-top"><span>1. 개발자로 가는 길</span><span class="count">13</span></span>
+        <span class="cat-card-top"><span>1. AI 시대의 개발 역량</span><span class="count">34</span></span>
         
-        <span class="cat-card-subs">A. 개발자처럼 생각하기 · B. AI 시대의 개발과 시스템 이해 · C. AI 시대의 공부 방법 · D. AI 시대의 업무와 취업 준비</span>
+        <span class="cat-card-subs">개발자로 가는 길 · 컴퓨터에서 AI까지</span>
         </span>
       </a>
       
       
       
       
-      <a href="/020-computer-to-ai/" class="cat-card has-icon" style="--c: #c0603a">
-        <img class="cat-card-icon img-main" src="/assets/img/topics/terminal.svg" alt="" loading="lazy"><img class="cat-card-icon img-ink" src="/assets/img/topics-ink/terminal.svg" alt="" loading="lazy"><img class="cat-card-icon img-claude" src="/assets/img/topics-claude/terminal.svg" alt="" loading="lazy"><span class="cat-card-text">
-        <span class="cat-card-top"><span>2. 컴퓨터에서 AI까지</span><span class="count">21</span></span>
-        
-        <span class="cat-card-subs">A. 컴퓨터의 탄생 · B. 컴퓨터가 일하는 원리 · C. 프로그래밍 언어 · D. 운영체제 · E. 연결과 데이터 · F. 인공지능</span>
-        </span>
-      </a>
-      
-      
-      
-      
-      <a href="/030-claude-ai/" class="cat-card has-icon" style="--c: #7c5cd6">
+      <a href="/s002/" class="cat-card has-icon" style="--c: #7c5cd6">
         <img class="cat-card-icon img-main" src="/assets/img/topics/claude.svg" alt="" loading="lazy"><img class="cat-card-icon img-ink" src="/assets/img/topics-ink/claude.svg" alt="" loading="lazy"><img class="cat-card-icon img-claude" src="/assets/img/topics-claude/claude.svg" alt="" loading="lazy"><span class="cat-card-text">
-        <span class="cat-card-top"><span>3. Claude AI</span><span class="count">준비 중</span></span>
+        <span class="cat-card-top"><span>2. AI 도구와 개발 실무</span><span class="count">26</span></span>
         
-        <span class="cat-card-subs">A. Claude 시작하기 · B. Claude와 대화하기 · C. AI의 동작 원리와 비용 · D. Claude 프로젝트와 일반 업무 · E. Claude의 새로운 기능과 개인 비서 활용</span>
+        <span class="cat-card-subs">Claude AI · Claude Design · Claude Code · 로컬 LLM과 MCP · AI Engineering</span>
         </span>
       </a>
       
       
       
       
-      <a href="/040-claude-design/" class="cat-card has-icon" style="--c: #b58a1b">
-        <img class="cat-card-icon img-main" src="/assets/img/topics/palette.svg" alt="" loading="lazy"><img class="cat-card-icon img-ink" src="/assets/img/topics-ink/palette.svg" alt="" loading="lazy"><img class="cat-card-icon img-claude" src="/assets/img/topics-claude/palette.svg" alt="" loading="lazy"><span class="cat-card-text">
-        <span class="cat-card-top"><span>4. Claude Design</span><span class="count">준비 중</span></span>
-        
-        <span class="cat-card-subs">A. Claude Design</span>
-        </span>
-      </a>
-      
-      
-      
-      
-      <a href="/050-claude-code/" class="cat-card has-icon" style="--c: #3a8fb7">
-        <img class="cat-card-icon img-main" src="/assets/img/topics/claude-code.svg" alt="" loading="lazy"><img class="cat-card-icon img-ink" src="/assets/img/topics-ink/claude-code.svg" alt="" loading="lazy"><img class="cat-card-icon img-claude" src="/assets/img/topics-claude/claude-code.svg" alt="" loading="lazy"><span class="cat-card-text">
-        <span class="cat-card-top"><span>5. Claude Code 입문</span><span class="count">준비 중</span></span>
-        
-        <span class="cat-card-subs">A. Claude Code 시작하기 · B. 요청한 대로 동작할까? · C. 다시 확인할 일은 무엇일까?</span>
-        </span>
-      </a>
-      
-      
-      
-      
-      <a href="/110-python/" class="cat-card has-icon" style="--c: #4a6fa5">
+      <a href="/s003/" class="cat-card has-icon" style="--c: #4a6fa5">
         <img class="cat-card-icon img-main" src="/assets/img/topics/python.svg" alt="" loading="lazy"><img class="cat-card-icon img-ink" src="/assets/img/topics-ink/python.svg" alt="" loading="lazy"><img class="cat-card-icon img-claude" src="/assets/img/topics-claude/python.svg" alt="" loading="lazy"><span class="cat-card-text">
-        <span class="cat-card-top"><span>6. Python</span><span class="count">63</span></span>
+        <span class="cat-card-top"><span>3. Python</span><span class="count">63</span></span>
         
         <span class="cat-card-subs">A. 프로그래밍 시작하기 · B. 데이터를 표현하는 방법 · C. 여러 데이터를 관리하는 방법 · D. 컴퓨터에 판단과 반복 맡기기 · E. 내 컴퓨터에서 개발하기 · F. AI와 함께 학습 자료 관리하기 · G. 프로그램의 동작을 분석하고 검증하기 · H. 프로그램이 커지면 발생하는 문제 · I. 나만의 자료형 만들기 · J. 객체지향은 왜 필요할까? · K. 나의 첫 번째 개발 프로젝트</span>
-        </span>
-      </a>
-      
-      
-      
-      
-      <a href="/210-local-llm-mcp/" class="cat-card has-icon" style="--c: #2f8f6b">
-        <img class="cat-card-icon img-main" src="/assets/img/topics/link.svg" alt="" loading="lazy"><img class="cat-card-icon img-ink" src="/assets/img/topics-ink/link.svg" alt="" loading="lazy"><img class="cat-card-icon img-claude" src="/assets/img/topics-claude/link.svg" alt="" loading="lazy"><span class="cat-card-text">
-        <span class="cat-card-top"><span>7. 로컬 LLM과 MCP</span><span class="count">준비 중</span></span>
-        
-        <span class="cat-card-subs">A. 로컬 LLM이 필요한 이유 · B. LLM과 모델의 동작 원리 · C. 로컬 실행 환경 구축 · D. 모델 선택과 성능 비교 · E. LLM API와 실제 호출 구조 · F. 컨텍스트와 캐시 실험 · G. 도구 호출 · H. MCP의 구조와 동작 원리 · I. MCP 서버 직접 구현 · J. RAG와 개인 지식 시스템 · K. 로컬 AI 시스템 구축 프로젝트</span>
-        </span>
-      </a>
-      
-      
-      
-      
-      <a href="/220-ai-engineering/" class="cat-card has-icon" style="--c: #7c5cd6">
-        <img class="cat-card-icon img-main" src="/assets/img/topics/ai.svg" alt="" loading="lazy"><img class="cat-card-icon img-ink" src="/assets/img/topics-ink/ai.svg" alt="" loading="lazy"><img class="cat-card-icon img-claude" src="/assets/img/topics-claude/ai.svg" alt="" loading="lazy"><span class="cat-card-text">
-        <span class="cat-card-top"><span>8. AI Engineering</span><span class="count">26</span></span>
-        
-        <span class="cat-card-subs">A. AI에게 개발을 맡겨 봅시다 · B. 왜 하네스가 필요할까? · C. 왜 루프가 필요할까? · D. 왜 그래프가 필요할까? · E. AI를 사용하는 비용 · F. 나만의 AI 개발 환경</span>
         </span>
       </a>
       
@@ -288,8 +327,8 @@ if(window.fetch)fetch(URL).then(function(r){return r.ok?r.text():null;}).then(fu
     <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
   </button>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
-  <script src="/assets/js/theme.js?v=ed0c291f78"></script>
-  <script src="/assets/js/site.js?v=ed0c291f78"></script>
-  <script src="/assets/js/intro.js?v=ed0c291f78"></script>
+  <script src="/assets/js/theme.js?v=57c1425a4c"></script>
+  <script src="/assets/js/site.js?v=57c1425a4c"></script>
+  <script src="/assets/js/intro.js?v=57c1425a4c"></script>
 </body>
 </html>

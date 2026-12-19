@@ -1,13 +1,13 @@
 /* 홈 화면의 시작 움직임. _layouts/default.html이 홈 화면에만 싣는다.
    <head>의 짧은 스크립트가 처음 들어온 사람(저장소 키 site-intro가 off가 아님)이나 주소에 ?intro=again이 있을 때 <html>에 intro-on을 붙이고,
    이 파일은 intro-on이 있을 때만 움직인다. 덮개와 움직임의 모양은 assets/css/intro.css에 있다.
-   1) 로고, 제목, 설명이 가운데에 떴다가 제자리로 간다. 2) 강의 대주제 칸 하나(첫 칸)에서 강의 제목 몇 개를 훑으며 말풍선으로 설명한다.
+   1) 로고, 제목, 설명이 가운데에 떴다가 제자리로 간다. 2) 과목 칸 하나(첫 칸)에서 강의 제목 몇 개를 훑으며 말풍선으로 설명한다.
    3) 강의 검색, 홈, 강의 목차, 테마 고르는 칸을 하나씩 짚으며 말풍선으로 설명한다(왼쪽 목차가 접힌 좁은 화면에서는 머리의 검색 단추와 메뉴 단추를 짚는다).
    한 번 뜨면 site-intro에 off를 적어 다음부터는 뜨지 않는다(로그아웃하면 theme.js가 이 키를 지워 다시 뜬다). 화면을 누르거나 키를 누르면 바로 끝난다. */
 (function () {
   var root = document.documentElement, made = [], marked = [], lessons = null, settled = false, done = false;
   var SETTLE = 2100;   // 1)의 길이(밀리초). intro.css의 intro-settle, intro-cover와 같다
-  // 2)의 강의 대주제 칸 하나, 3)의 짚을 것 하나의 길이와 그 사이(밀리초). 사용자가 2026-12-15에 4.5초씩이던 것을 `지금보다 50% 빠르게` 하라고 해서 모든 길이를 2/3로 줄였다
+  // 2)의 과목 칸 하나, 3)의 짚을 것 하나의 길이와 그 사이(밀리초). 사용자가 2026-12-15에 4.5초씩이던 것을 `지금보다 50% 빠르게` 하라고 해서 모든 길이를 2/3로 줄였다
   var SKIM = 3000, POINT = 3000, GAP = 330;
   if (!root.classList.contains('intro-on')) return;
   try { localStorage.setItem('site-intro', 'off'); } catch (e) {}
@@ -75,7 +75,7 @@
     return c;
   }
 
-  // 2) 강의 대주제 칸의 강의 소주제 줄 자리에 그 강의 대주제의 강의 제목 다섯을 놓는다. 제목은 검색 색인에서 그 강의 대주제의 주소로 시작하는 강의를 번호 차례로 고른다
+  // 2) 과목 칸의 챕터 줄 자리에 그 과목의 강의 제목 다섯을 놓는다. 제목은 검색 색인에서 그 과목의 주소로 시작하는 강의를 번호 차례로 고른다
   function skim(card, delay) {
     var subs = card.querySelector('.cat-card-subs'), path = new URL(card.href, location.href).pathname;
     var list = (lessons || []).filter(function (x) { return x.url && x.url.indexOf(path) === 0 && x.url.length > path.length; });
