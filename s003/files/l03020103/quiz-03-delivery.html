@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>배송비를 정하는 흐름</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f8fafc;color:#1f2937;font:16px/1.6 -apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+main{max-width:1080px;margin:0 auto;padding:24px 20px 40px}h1{font-size:24px;margin:0 0 4px}p{margin:0 0 14px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0}button,select,input{font:inherit;padding:8px 14px;border:1px solid #94a3b8;border-radius:8px;background:#fff;color:inherit}
+button{cursor:pointer}button.go{background:#1d4ed8;border-color:#1d4ed8;color:#fff}button:disabled{opacity:.45;cursor:default}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}@media(max-width:760px){.two{grid-template-columns:1fr}}
+.box{background:#fff;border:1px solid #cbd5e1;border-radius:12px;padding:16px}svg{display:block;width:100%;height:auto}
+.vals{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 14px}.vals div{border:1px solid #cbd5e1;border-radius:8px;padding:6px 14px;background:#fff}.vals b{font-size:20px;margin-left:8px}
+.say{min-height:3.2em;margin-top:14px;font-weight:600}
+</style>
+</head>
+<body>
+<main>
+<h1>배송비를 정하는 흐름</h1>
+<p>주문 금액을 바꾸면 지나는 길에 색이 칠해집니다.</p>
+<div class="bar"><label>주문 금액 <input id="p" type="number" min="0" step="100" value="30000"></label><button data-v="29900">29900</button><button data-v="30000">30000</button></div>
+<div class="vals"><div>배송비<b id="fee"></b></div><div>낼 돈<b id="pay"></b></div></div>
+<div class="box"><svg id="s" viewBox="0 0 640 610" style="max-width:640px;margin:auto" role="img" aria-label="배송비 순서도"></svg></div>
+</main>
+<script>
+const NS="http://www.w3.org/2000/svg";
+function el(n,a,t){const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);if(t!=null)e.textContent=t;return e}
+function flow(svg,N,E){const D={},P={};
+ const defs=el("defs",{});for(const [id,c] of [["ar","#64748b"],["on","#c2410c"]]){const m=el("marker",{id,viewBox:"0 0 10 10",refX:9,refY:5,markerWidth:7,markerHeight:7,orient:"auto-start-reverse"});m.append(el("path",{d:"M0 0L10 5L0 10z",fill:c}));defs.append(m)}svg.append(defs);
+ for(const [a,b,pts,lab,lx,ly] of E){const p=el("polyline",{points:pts.map(q=>q.join()).join(" "),fill:"none",stroke:"#64748b","stroke-width":2,"marker-end":"url(#ar)"});svg.append(p);P[a+">"+b]=p;if(lab){svg.append(el("text",{x:lx,y:ly,"font-size":14,fill:"#334155"},lab))}}
+ for(const id in N){const [s,t,x,y,w=170,h=44]=N[id];let e;
+  if(s=="dec")e=el("polygon",{points:`${x},${y-h/2} ${x+w/2},${y} ${x},${y+h/2} ${x-w/2},${y}`});
+  else if(s=="io")e=el("polygon",{points:`${x-w/2+12},${y-h/2} ${x+w/2},${y-h/2} ${x+w/2-12},${y+h/2} ${x-w/2},${y+h/2}`});
+  else if(s=="prep")e=el("polygon",{points:`${x-w/2},${y} ${x-w/2+14},${y-h/2} ${x+w/2-14},${y-h/2} ${x+w/2},${y} ${x+w/2-14},${y+h/2} ${x-w/2+14},${y+h/2}`});
+  else if(s=="doc")e=el("path",{d:`M${x-w/2} ${y-h/2}h${w}v${h-6}q${-w/4} -12 ${-w/2} 0t${-w/2} 0z`});
+  else e=el("rect",{x:x-w/2,y:y-h/2,width:w,height:h,rx:s=="term"?h/2:3});
+  e.setAttribute("stroke","#334155");e.setAttribute("stroke-width",1.5);e.setAttribute("fill","#fff");svg.append(e);D[id]=e;
+  const L=t.split("|");L.forEach((q,i)=>svg.append(el("text",{x,y:y+5+(i-(L.length-1)/2)*18-(s=="doc"?3:0),"text-anchor":"middle","font-size":14.5,fill:"#1f2937"},q)))}
+ return {show(ids,edges=[]){for(const k in D){const on=ids.includes(k);D[k].setAttribute("fill",on?"#fed7aa":"#fff");D[k].setAttribute("stroke",on?"#c2410c":"#334155");D[k].setAttribute("stroke-width",on?3:1.5)}
+  for(const k in P){const on=edges.includes(k);P[k].setAttribute("stroke",on?"#c2410c":"#64748b");P[k].setAttribute("stroke-width",on?3.5:2);P[k].setAttribute("marker-end",on?"url(#on)":"url(#ar)")}}}}
+const $=i=>document.getElementById(i);
+const f=flow($("s"),{a:["term","시작",320,30,110],b:["io","주문 금액 입력",320,105],c:["dec","30000원|이상인가",320,205,190,96],d:["r","배송비를 0으로",150,315],e:["r","배송비를 3000으로",490,315],g:["r","낼 돈 구하기",320,415],h:["doc","배송비, 낼 돈 출력",320,495,180,50],z:["term","종료",320,575,110]},
+[["a","b",[[320,52],[320,83]]],["b","c",[[320,127],[320,157]]],["c","d",[[225,205],[150,205],[150,293]],"예",185,197],["c","e",[[415,205],[490,205],[490,293]],"아니요",430,197],["d","g",[[150,337],[150,415],[235,415]]],["e","g",[[490,337],[490,415],[405,415]]],["g","h",[[320,437],[320,470]]],["h","z",[[320,515],[320,553]]]]);
+function go(){const v=Number($("p").value)||0,y=v>=30000,m=y?"d":"e",fee=y?0:3000;$("fee").textContent=fee+"원";$("pay").textContent=(v+fee)+"원";f.show(["a","b","c",m,"g","h","z"],["a>b","b>c","c>"+m,m+">g","g>h","h>z"])}
+$("p").oninput=go;document.querySelectorAll("[data-v]").forEach(b=>b.onclick=()=>{$("p").value=b.dataset.v;go()});go();
+</script>
+</body>
+</html>

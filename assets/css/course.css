@@ -1,0 +1,449 @@
+/* 강의 사이트 전용: 세 단계 강의 목차, 모두 접기 버튼, 과목 화면의 강의 목록 */
+
+/* 왼쪽 강의 목차: 과목 › 챕터 › 강의 */
+.tree-item.ext .tree-link { font-weight: 600; }
+/* 과목 이름은 한 줄로, 넘치면 …(전체 이름은 마우스를 올리면 title로 보인다). 챕터와 강의 이름은 두 줄까지 */
+.tree > .tree-item > .tree-row .tree-link { align-items: center; line-height: 1.45; }
+.tree > .tree-item > .tree-row .tree-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ext-icon { flex: none; margin-left: auto; color: var(--muted); }
+.tree-item.unit { margin-top: 2px; }
+.tree-item.unit + .tree-item.unit { margin-top: 2px; }
+.unit-heading, .unit-btn { display: flex; align-items: flex-start; gap: 8px; width: 100%; padding: 7px 8px; border: 0; border-radius: 8px; background: none; font: inherit; font-size: 13.5px; line-height: 1.45; color: var(--text-2); text-align: left; cursor: pointer; transition: background .15s, color .15s; }
+.unit-heading:hover, .unit-btn:hover { background: #eef1f4; color: var(--text); }
+.unit-btn svg { flex: none; margin: 3px 0 0 auto; color: var(--muted); transition: transform .2s ease; }
+.tree-item.unit:not(.open) > .unit-btn svg { transform: rotate(-90deg); }
+.tree-item.unit.open > .unit-btn { color: var(--text); font-weight: 600; }
+/* 챕터 칸: CH1부터 CH9까지 이름이 같은 자리에서 시작하고, CH10부터는 글자만큼 넓어진다. 공지의 한 글자 구분(A)은 정사각형으로 남는다 */
+.unit-code { flex: none; display: inline-grid; place-items: center; box-sizing: border-box; min-width: 20px; padding: 0 5px; height: 20px; font-variant-numeric: tabular-nums; margin-top: 0; border-radius: 6px; background: color-mix(in srgb, var(--c, var(--accent)) 12%, #fff); color: color-mix(in srgb, var(--c, var(--accent)) 80%, #000); font-size: 11.5px; font-weight: 700; }
+.unit-name { min-width: 0; display: -webkit-box; -webkit-line-clamp: 1; word-break: break-all; -webkit-box-orient: vertical; overflow: hidden; }
+.lec-list { margin: 2px 0 6px 18px; }
+.lec-link { display: flex; align-items: flex-start; gap: 8px; padding: 6px 8px; border-radius: 8px; font-size: 13px; line-height: 1.45; color: var(--text-2); transition: background .15s, color .15s; }
+.lec-link:hover { background: #eef1f4; color: var(--text); }
+.lec-code { flex: none; min-width: 30px; font-size: 12px; font-weight: 700; color: var(--muted); }
+.lec-link.current .lec-code { color: var(--accent); }
+.lec-name { min-width: 0; display: -webkit-box; -webkit-line-clamp: 1; word-break: break-all; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* 목차의 줄을 누르면 옆에 창이 열린다(사이트 게시 설계의 요구 사항 23).
+   넓은 화면에서는 목차 오른쪽 창 한 곳에 과목, 챕터, 강의를 보인다.
+   좁은 화면(너비 1100 이하)에서는 창을 쓰지 않고 메뉴 안에서 접고 편다(사용자가 2026-12-18에 정함) */
+@media (min-width: 1101px) {
+  #nav-tree .tree-sub { display: none; }
+  /* 창은 옆에 열리므로 꺽쇠는 늘 오른쪽을 가리킨다 */
+  #nav-tree .tree-row > .tree-toggle svg { transform: rotate(-90deg); }
+  #nav-tree > .tree-item.nav-here > .tree-row .tree-link:not(.current) { background: rgba(0, 0, 0, .06); }
+  .side-nav .tree-item.nav-picked > .tree-row .tree-link { box-shadow: inset 0 0 0 1.5px var(--accent); }
+}
+.nav-casc { position: fixed; z-index: 45; width: 357px; max-height: calc(100vh - 24px); display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box; padding: 10px 8px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); box-shadow: 0 14px 44px rgba(0, 0, 0, .2); }
+.nav-casc[hidden] { display: none; }
+.nav-casc :focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* 오른쪽 창은 좁은 화면의 목차와 같은 모양과 같은 줄 기준을 쓴다(아래 "목차의 챕터 줄과 강의 줄" 규칙) */
+.nav-casc > .nav-casc-list { display: block; min-height: 0; margin: 0; padding: 0; border: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; scrollbar-width: thin; }
+.nav-casc .unit-heading { cursor: default; }
+@media (max-width: 1100px) {
+  .nav-casc { display: none; }
+}
+
+/* 비밀번호가 필요한 강의 표시. 로그아웃 단추의 모양은 site.css의 .side-util에 있다 */
+.lock-icon { flex: none; margin: 3px 0 0 auto; color: var(--muted); }
+.lec-link.current .lock-icon { color: var(--accent); }
+.lec-card-lock, .lec-card-open { flex: none; display: inline-flex; align-items: center; gap: 4px; margin-left: auto; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.lec-card-lock { background: #fff4e5; color: #a15c00; }
+.lec-card-lock .lock-icon { margin: 0; color: inherit; }
+.lec-card-open { background: #e8f7ee; color: #1b7f43; }
+.lec-card-lock + .lec-card-time, .lec-card-open + .lec-card-time { margin-left: 0; }
+
+/* 강의 제목 아래 줄의 모두 접기·펼치기 버튼 */
+.fold-all { display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: #fff; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--text-2); cursor: pointer; transition: border-color .15s, color .15s, background .15s; }
+.fold-all:hover { border-color: var(--accent); color: var(--accent); }
+.fold-all[hidden] { display: none; }
+
+/* 과목 화면: 챕터별 강의 목록 */
+.units { display: grid; gap: 28px; margin-bottom: 48px; }
+.unit-block { scroll-margin-top: 24px; }
+.unit-title { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; font-size: 19px; font-weight: 700; }
+.unit-title .unit-code { min-width: 26px; padding: 0 7px; height: 26px; font-size: 13px; }
+.unit-outcome { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
+.lec-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.lec-card { display: flex; align-items: center; gap: 16px; padding: 14px 18px; border: 1px solid var(--line); border-radius: 14px; background: #fff; transition: transform .2s ease, box-shadow .2s ease, border-color .2s; }
+.lec-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-lift); border-color: transparent; }
+.lec-card-code { flex: none; min-width: 44px; font-size: 14px; font-weight: 800; color: var(--c, var(--accent)); }
+/* 공지 글 카드의 번호 칸: N강 대신 올린 날(2026.09.18꼴). 카드마다 폭이 같게 숫자 폭을 맞춘다 */
+.lec-card-code.is-date { min-width: 86px; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.nt-empty { padding: 6px 2px; }
+.lec-card-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.lec-card-body strong { font-size: 15.5px; line-height: 1.45; color: var(--text); }
+.lec-card-body span { font-size: 13.5px; line-height: 1.55; color: var(--muted); }
+.lec-card-time { flex: none; margin-left: auto; padding: 3px 10px; border-radius: 999px; background: var(--line-soft); font-size: 12.5px; color: var(--text-2); white-space: nowrap; }
+/* 과목 화면 글: 제목 아래 머리 글. 상자 없이 테마의 글자 색만 써서 세 테마에 따로 규칙을 두지 않는다 */
+.topic-intro { margin-top: 22px; word-break: keep-all; overflow-wrap: anywhere; }
+.topic-intro p { margin: 0; }
+.topic-intro > p + p { margin-top: 6px; }
+.topic-outcome { font-size: 17px; font-weight: 600; line-height: 1.65; color: var(--text); }
+.topic-intro > .topic-start { margin-top: 14px; font-size: 15px; line-height: 1.75; color: var(--text-2); }
+.topic-start b { color: var(--accent); font-weight: 700; }
+:is(.topic-intro, .lec-card-body, .arch-title) code { padding: 1px 5px; border-radius: 4px; background: var(--line-soft); color: var(--text); font-family: Consolas, "D2Coding", monospace; font-size: .88em; }
+
+/* 공지 화면의 왼쪽 목차: 챕터 칸의 글 수와 묶음 소제목 */
+.tree-item.unit .count { margin-left: auto; margin-right: 6px; flex: none; font-size: 11.5px; padding: 0 7px; border-radius: 999px; background: var(--line-soft); color: var(--muted); font-weight: 700; }
+.nt-side-sub { margin: 8px 0 2px 8px; font-size: 11.5px; font-weight: 700; color: var(--muted); }
+.nt-side-sub a { color: inherit; }
+.nt-side-sub a:hover, .nt-side-sub a.current { color: var(--accent); }
+
+/* 공지 목록 페이지(_layouts/notice_list.html): 강의 카드가 아니라 테두리 선으로 나눈 줄 목록. 색은 테마 변수만 쓴다 */
+.nt-sec { margin-bottom: 40px; }
+.nt-title { margin: 0 0 4px; padding-bottom: 10px; border-bottom: 2px solid var(--text); font-size: 18px; font-weight: 700; }
+.nt-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.nt-desc2 { font-size: 13.5px; font-weight: 400; color: var(--muted); }
+.nt-sub { display: flex; align-items: center; gap: 8px; margin-top: 18px; padding: 6px 4px; font-size: 13.5px; font-weight: 700; color: var(--accent); }
+.nt-sub i { font-style: normal; font-size: 11.5px; padding: 0 8px; border-radius: 999px; background: var(--accent-soft); }
+.nt-list { list-style: none; margin: 0; padding: 0; }
+.nt-row { display: flex; align-items: baseline; gap: 16px; padding: 14px 4px; border-bottom: 1px solid var(--line); color: var(--text); transition: background .15s; }
+.nt-row:hover { background: var(--accent-soft); }
+.nt-date { flex: none; min-width: 92px; font-size: 13.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.nt-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.nt-body strong { font-size: 15.5px; line-height: 1.5; color: var(--text); }
+.nt-body span { font-size: 13.5px; line-height: 1.55; color: var(--muted); }
+.nt-cohort { flex: none; margin-left: auto; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.nt-lock { flex: none; margin-left: auto; color: var(--muted); }
+/* 공지 목록 쪽: code.claude.com/docs/ko/whats-new처럼 좁은 글 칸(820px), 제목과 소개 한 줄의 머리, 구분 탭(공지 설계 "공지 영역과 문서형 화면" (1), R23) */
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.wrap.nt-wrap { max-width: 916px; }
+.wrap.nt-wrap .page-head.nt-head { padding-bottom: 20px; margin-bottom: 0; border-bottom: 0; background: none; }
+.nt-intro { margin: 10px 0 0; font-size: 15.5px; line-height: 1.7; color: var(--text-2); }
+.nt-tablist { display: flex; gap: 24px; overflow-x: auto; margin: 0 0 8px; border-bottom: 1px solid var(--line); scrollbar-width: none; }
+.nt-tab { flex: none; display: inline-flex; align-items: center; gap: 6px; margin: 0 0 -1px; padding: 0 0 10px; border: 0; border-bottom: 2px solid transparent; background: none; font: inherit; font-size: 15px; font-weight: 600; color: var(--muted); cursor: pointer; white-space: nowrap; transition: color .15s, border-color .15s; }
+.nt-tab:hover { color: var(--text); }
+.nt-tab[aria-selected="true"] { color: var(--text); border-bottom-color: var(--text); }
+.nt-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.nt-tab-n { font-size: 12px; font-weight: 600; padding: 0 7px; border-radius: 999px; background: var(--line-soft); color: var(--muted); }
+.nt-panel { padding-top: 8px; }
+.nt-panel[hidden] { display: none; }
+.units .nt-panel + .nt-panel { margin-top: 0; }
+/* 날짜가 있는 구분의 목록: 글마다 한 줄. 왼쪽 160px 칸에 회색 기수 배지와 날짜, 오른쪽에 제목, 요약, 공지 읽기 링크.
+   글 사이는 위아래 32px이고 구분선을 두지 않는다. 좁은 화면에서는 날짜 칸이 제목 위로 온다 */
+.nt-timeline { list-style: none; margin: 0; padding: 0; }
+.nt-entry { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 8px 24px; padding: 32px 0; }
+.nt-entry:first-child { padding-top: 20px; }
+.nt-when { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; font-size: 14px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.nt-badge { display: inline-block; padding: 3px 8px; border-radius: 8px; background: rgba(0, 0, 0, .07); color: var(--text); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.nt-what { min-width: 0; }
+.nt-what-title { display: inline-flex; align-items: center; gap: 6px; font-size: 16px; font-weight: 700; line-height: 1.45; color: var(--text); }
+.nt-what-title:hover { color: var(--accent); }
+.nt-what-title .nt-lock { margin-left: 2px; }
+.nt-what-sum { margin: 6px 0 0; font-size: 14.5px; line-height: 1.7; color: var(--text-2); }
+.nt-more { display: inline-block; margin-top: 10px; font-size: 14px; font-weight: 600; color: var(--text); border-bottom: 1px solid currentColor; }
+.nt-more:hover { color: var(--accent); }
+@media (max-width: 760px) { .nt-entry { grid-template-columns: minmax(0, 1fr); padding: 24px 0; } .nt-when { flex-direction: row; align-items: center; } }
+.nt-empty { padding: 14px 4px; border-bottom: 1px solid var(--line); font-size: 14px; color: var(--muted); }
+
+/* 참고 영상 탭(공지 설계 education-notice-page (7)): 탭에 자물쇠, 탭 안은 잠긴 영상 쪽(/notice-videos/)을 담은 iframe */
+.nt-tab-lock { display: inline-flex; color: var(--muted); }
+.nt-tab-lock svg { width: 13px; height: 13px; }
+.nt-video-frame { display: block; width: 100%; height: 440px; border: 0; background: transparent; }
+/* 영상 쪽(notice-videos.html): 과목마다 한 줄 슬라이드. 넓은 화면에서 카드 네 개, 640px 아래에서 두 개. 넘칠 때만 화살표와 "N개 중 a~b" */
+body.vd-body { margin: 0; background: var(--bg); color: var(--text); font-family: "Pretendard Variable", Pretendard, system-ui, sans-serif; }
+.vd-page { padding: 4px 2px 8px; }
+.vd-back { margin: 0 0 12px; font-size: 14px; }
+.vd-row + .vd-row { margin-top: 28px; }
+.vd-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 10px; }
+.vd-name { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: 16px; font-weight: 700; color: var(--text); }
+.vd-n { font-size: 12px; font-weight: 600; padding: 0 7px; border-radius: 999px; background: var(--line-soft); color: var(--muted); }
+.vd-nav { display: inline-flex; align-items: center; gap: 6px; }
+.vd-nav[hidden] { display: none; }
+.vd-count { margin-right: 4px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.vd-arw { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--bg); color: var(--text-2); cursor: pointer; }
+.vd-arw:hover:not(:disabled) { color: var(--accent); border-color: var(--accent); }
+.vd-arw:disabled { opacity: .4; cursor: default; }
+.vd-strip { display: flex; gap: 14px; margin: 0; padding: 0 0 6px; list-style: none; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.vd-strip::-webkit-scrollbar { display: none; }
+.vd-card { flex: 0 0 calc((100% - 42px) / 4); min-width: 0; scroll-snap-align: start; display: flex; flex-direction: column; gap: 4px; }
+.vd-thumb { position: relative; display: block; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 10px; background: var(--line-soft); }
+.vd-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .2s; }
+.vd-thumb:hover img { transform: scale(1.04); }
+.vd-play { position: absolute; right: 8px; bottom: 8px; display: inline-flex; padding: 4px; border-radius: 8px; background: rgba(0, 0, 0, .6); color: #fff; }
+.vd-title { margin-top: 4px; font-size: 14px; font-weight: 600; line-height: 1.45; color: var(--text); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.vd-title:hover { color: var(--accent); }
+.vd-lesson { font-size: 12.5px; line-height: 1.4; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vd-lesson:hover { color: var(--accent); }
+@media (max-width: 640px) { .vd-card { flex-basis: calc((100% - 14px) / 2); } }
+
+/* 원문형 공지 글(_layouts/notice_raw.html): 원문 HTML을 담는 흰 바탕 상자. 원문 스타일이 테마 색에 기대지 않아 테마와 상관없이 같은 바탕으로 둔다 */
+.post-wrap.raw-wrap { grid-template-columns: minmax(0, 1fr); max-width: 1160px; }
+.raw-article { background: #fff; color: #1d1d1f; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; padding: 12px 0 28px; line-height: 1.5; }
+.raw-article img { max-width: 100%; height: auto; }
+.raw-article .hero-img { margin: 0 20px 8px; text-align: center; }
+/* 원문의 단추는 안쪽 여백으로 높이를 정한다. 사이트 단추(.btn)의 고정 높이가 걸리면 글자가 아래로 밀린다 */
+.raw-wrap .raw-article .btn { height: auto; }
+/* 과정 이름이 칸보다 길 때 설명과 붙지 않게 한다 */
+.raw-article .phase-title { padding-right: 18px; }
+
+/* 공지 화면 화면의 공통 안내 표(개발 계획서와 완료 보고서를 상위 줄로 묶고 계획, 분석, 설계, 구현, 테스트 열에 점) */
+.nt-tablewrap { overflow-x: auto; margin-top: 4px; }
+.nt-table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+.nt-table th { text-align: left; padding: 10px 12px; font-size: 12.5px; font-weight: 700; color: var(--muted); border-bottom: 1px solid var(--line); background: var(--line-soft); }
+.nt-table td { padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.nt-matrix .mx-c { text-align: center; width: 72px; }
+.nt-matrix .mx-parent td { padding: 10px 12px; background: var(--line-soft); }
+.nt-matrix .mx-parent.g1 td { background: var(--accent-soft); }
+.nt-matrix .mx-parent.g2 td { background: color-mix(in srgb, #1b7f43 10%, #fff); }
+.nt-matrix .mx-parent b, .nt-matrix .mx-parent b a { font-size: 14.5px; font-weight: 800; color: var(--text); }
+.nt-matrix .mx-parent.g1 b a { color: var(--accent); }
+.nt-matrix .mx-parent.g2 b a { color: #1b7f43; }
+.nt-matrix .mx-parent i { font-style: normal; margin-left: 8px; font-size: 11.5px; font-weight: 700; padding: 0 8px; border-radius: 999px; background: #fff; color: var(--muted); }
+.nt-matrix .mx-name { padding-left: 28px; }
+.nt-matrix .mx-name a { color: var(--text); font-weight: 600; }
+.nt-matrix .mx-name a:hover { color: var(--accent); }
+.nt-matrix tr.mx-kid:hover td { background: var(--line-soft); }
+.mx-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--muted); }
+.mx-dot.g1 { background: var(--accent); }
+.mx-dot.g2 { background: #1b7f43; }
+
+/* 공지 글 화면(_layouts/notice.html): 구분 라벨, 강의 장 카드 없이 제목과 구분선으로 나뉜 한 강의 장의 글 */
+.notice-label { margin: 18px 0 0; }
+.notice-label span { display: inline-block; padding: 2px 10px; border-radius: 4px; background: var(--accent-soft); color: var(--accent); font-size: 13px; font-weight: 700; }
+.notice-label + .post-title { margin-top: 10px; }
+.article.notice-article > * + * { margin-top: 1.6em; }
+.article.notice-article > h2 { margin-top: 2.2em; padding-bottom: 8px; border-bottom: 1px solid var(--line); font-size: 1.3em; }
+.article.notice-article > h2:first-child { margin-top: 0; }
+.article.notice-article > h2 + * { margin-top: 14px; }
+.article.notice-article > h3 { margin-top: 1.8em; font-size: 1.12em; }
+.article.notice-article > h3 + * { margin-top: 10px; }
+@media (max-width: 760px) {
+  .nt-row { flex-wrap: wrap; gap: 4px 12px; }
+  .nt-body { flex-basis: 100%; order: 3; }
+  .nt-cohort { margin-left: 0; }
+  .lec-card { flex-wrap: wrap; gap: 6px 12px; }
+  .lec-card-time { margin-left: 0; }
+  .topic-outcome { font-size: 16px; }
+}
+
+/* 준비 중 표시와 펼침 버튼이 함께 있어도 과정과 강의 이름을 모두 읽을 수 있다. */
+.tree > .tree-item[data-outline] > .tree-row .tree-link { gap: 6px; padding-right: 4px; }
+.tree > .tree-item[data-outline] > .tree-row .tree-name,
+.tree-item[data-outline] .unit-name, .lec-link[aria-disabled="true"] .lec-name {
+  display: block; white-space: normal; word-break: keep-all; overflow-wrap: anywhere;
+}
+.unit-block:target { scroll-margin-top: 76px; }
+
+/* 보기 단추(단계별, 분야별): 검색 칸과 너비가 같은 밑줄 탭이다(사용자가 2026-12-24에 고름). 스크롤 상자 밖에 있어 목차를 굴려도 제자리에 있다.
+   제목 「교육 과정」은 site.js가 뺀다. 브라우저에 저장된 옛 site.js가 남겨 두는 제목은 여기서 가린다 */
+.view-row { flex:none; margin:0 15px 8px 20px; }
+.view-row .nav-label { display:none; }
+.view-pick { display:flex; border-bottom:1px solid var(--line); }
+.view-pick button { flex:1; margin-bottom:-1px; padding:9px 0; border:0; border-bottom:2px solid transparent; background:none; font-size:14px; line-height:20px; color:var(--muted); white-space:nowrap; cursor:pointer; }
+.view-pick button:hover { color:var(--text); }
+.view-pick button[aria-pressed="true"] { border-bottom-color:var(--accent); color:var(--text); font-weight:600; }
+#nav-tree > .nav-label:first-child { margin-top:6px; }
+
+/* 목차의 줄: 과정과 과목, 그 아래 「개발 환경」, 수업 관리, 수업 일정이 모두 같은 자리를 쓴다.
+   높이 38px, 이름은 왼쪽에서 53px, 강의 수와 꺽쇠의 오른쪽 끝도 같다. 꺽쇠 단추는 이름 링크의 오른쪽 끝에 겹쳐 둔다.
+   이름은 한 줄에 두고, 들어가지 않으면 끝을 …으로 줄인다(사용자 2026-12-21) */
+:is(#nav-tree .subject, #nav-groups .tree-item) > .tree-row { position:relative; }
+:is(#nav-tree .subject, #nav-groups .tree-item) > .tree-row > .tree-link { box-sizing:border-box; min-width:0; min-height:38px; gap:7px; padding-right:6px; }
+:is(#nav-tree .subject, #nav-groups .tree-item) > .tree-row > .tree-link:not(:only-child) { padding-right:27px; }
+:is(#nav-tree .subject, #nav-groups .tree-item) > .tree-row .tree-name { flex:1; line-height:1.45; }
+:is(#nav-tree .subject, #nav-groups .tree-item) > .tree-row .count { min-width:20px; padding:0 6px; }
+:is(#nav-tree .subject, #nav-groups .tree-item) > .tree-row > .tree-toggle { position:absolute; top:0; right:0; bottom:0; width:26px; height:auto; border-radius:8px; }
+:is(#nav-tree .subject, #nav-groups .tree-item) > .tree-row > .tree-toggle svg { width:14px; height:14px; }
+/* 「분야별」의 이름 아래 한 줄: 그 과정이 다루는 분야. 두 줄이 들어가는 줄만 높이를 44px로 둔다. 한 줄인 줄은 38px이다 */
+#nav-tree .subject > .tree-row > .tree-link:has(> .tree-text) { min-height:44px; padding-top:5px; padding-bottom:5px; }
+#nav-tree .tree-text { flex:1; min-width:0; display:flex; flex-direction:column; }
+#nav-tree .subject > .tree-row .tree-text > .tree-name { flex:none; margin-bottom:-3px; padding-bottom:3px; line-height:19px; } /* 문서 스타일에서 y, g의 꼬리가 잘리지 않게 아래로 3px 넓힌다 */
+.tree-make { overflow:hidden; font-size:11.5px; font-weight:400; line-height:15px; color:var(--muted); white-space:nowrap; text-overflow:ellipsis; }
+.nav-joined .side-nav .tree-item.nav-picked > .tree-row .tree-make { color:inherit; }
+[data-theme="paper"] .tree-make { letter-spacing:-.02em; } /* 문서 스타일의 글꼴은 넓어서 가장 긴 줄이 잘린다 */
+#nav-groups .dot { margin:0 7px; }
+/* 「수업 관리」 아래의 화면 이름: 위 줄의 이름과 같은 자리에서 시작하고, 줄의 높이와 글자는 강의 줄과 같다 */
+#nav-groups .lec-list { margin-left:22px; padding-left:10px; }
+#nav-groups .lec-link { box-sizing:border-box; min-height:38px; padding:9px 8px; font-size:13.5px; line-height:20px; }
+@media (max-width:1100px) {
+  /* 좁은 화면은 과정, 과목, 챕터, 강의를 누른 줄 바로 아래에 펼친다(사용자가 2026-12-19에 화면 전환 대신 이 방식을 골랐다).
+     첫 단계의 세로선은 과정 아이콘의 가운데 아래에, 과목 이름은 과정 이름과 같은 자리에 오고, 메뉴의 너비를 340px까지 넓혀 강의 제목이 들어갈 자리를 남긴다. */
+  .sidebar { width:min(340px, 88vw); }
+  #nav-tree .subject-mobile { margin-left:22px; padding-left:10px; }
+}
+/* 목차가 길어져 스크롤 막대가 생겨도 줄의 너비가 달라지지 않게 막대 자리를 늘 비워 둔다.
+   막대가 생길 때 과정과 과목 이름이 두 줄로 바뀌거나 글자가 잘리던 원인이다. */
+.side-nav { scrollbar-gutter:stable; scrollbar-width:thin; padding:0 calc(15px - var(--bar, 0px)) 16px 12px; }
+/* 왼쪽 막대에서는 목차만 움직인다. 로고, 검색, 보기 단추, 「더 보기」는 스크롤 상자(.side-nav) 밖에 있어 제자리에 있다 */
+.side-nav { overscroll-behavior:contain; }
+/* 맥의 설정이 스크롤 막대를 늘 보이게 해도, 목차의 막대는 마우스를 올리거나 키보드로 들어왔을 때만 보인다. 막대 자리는 그대로여서 줄의 너비는 달라지지 않는다 */
+@media (hover: hover) { .side-nav:not(:hover, :has(:focus-visible)) { scrollbar-color:transparent transparent; --thumb:transparent; } }
+/* 층이 열린 동안에는 과정의 줄과 층 사이에 스크롤 막대가 끼지 않게 한다 */
+.nav-joined .side-nav { scrollbar-color:transparent transparent; --thumb:transparent; }
+/* 목차의 스크롤 막대: 왼쪽 목차와 강의 층, 작은 창이 같은 모양이다. 운영체제의 막대(두께 11~15px, 화살표와 막대 바탕) 대신 가장자리에서 2px 떨어진 4px 둥근 막대만 그린다.
+   scrollbar-width나 scrollbar-color가 있으면 브라우저가 이 모양을 쓰지 않으므로 함께 푼다. 이 모양을 모르는 브라우저(Firefox)는 위의 얇은 막대를 쓴다 */
+@supports selector(::-webkit-scrollbar) {
+  :is(.side-nav, .duo-right, .nav-casc-list) { scrollbar-width:auto !important; scrollbar-color:auto !important; }
+  :is(.side-nav, .duo-right, .nav-casc-list)::-webkit-scrollbar { width:8px; height:8px; background:transparent; }
+  :is(.side-nav, .duo-right, .nav-casc-list)::-webkit-scrollbar-button { display:none; }
+  :is(.side-nav, .duo-right, .nav-casc-list)::-webkit-scrollbar-track { margin:14px 0; background:transparent; }
+  :is(.side-nav, .duo-right, .nav-casc-list)::-webkit-scrollbar-thumb { min-height:36px; border:2px solid transparent; border-radius:8px; background:var(--thumb, color-mix(in srgb, var(--muted) 45%, transparent)) padding-box; }
+  :is(.side-nav, .duo-right, .nav-casc-list)::-webkit-scrollbar-thumb:is(:hover, :active) { background-color:var(--muted); }
+  html.side-closed .side-nav::-webkit-scrollbar { display:none; }
+}
+/* 2026-12-24 15시 무렵에 올린 화면에는 세 단계로 펼친 목차가 들어 있다. site.js가 목차를 그리기 전까지 과정 줄만 보인다 */
+.course-body { display:none; }
+.course-btn { width:100%; border:0; background:none; font:inherit; font-size:14.5px; font-weight:600; text-align:left; }
+/* 오른쪽 창과 좁은 화면의 메뉴에 함께 쓰는 줄: 창 머리, 단계 제목(Basics, Developer, Engineer), 과목 줄, 과목 이름.
+   챕터는 과목보다, 강의는 챕터보다 17px 안쪽에서 시작한다. 제목은 단계가 아니므로 과목과 같은 줄에서 시작한다 */
+.casc-head { flex:none; margin:0 0 4px; padding:4px 14px 8px 8px; border-bottom:1px solid var(--line); }
+.casc-head > :is(a, span) { display:flex; align-items:baseline; justify-content:space-between; gap:8px; color:var(--text); }
+.casc-head strong { font-size:16px; line-height:22px; }
+:is(.casc-head, .casc-step) a > span { flex:none; font-size:12px; font-weight:400; letter-spacing:0; color:var(--muted); }
+:is(.casc-head, .casc-step) a:hover > span { color:var(--accent); }
+.casc-step { margin:10px 0 2px; padding:10px 8px 4px; border-top:1px solid var(--line); font-size:12px; line-height:18px; color:var(--muted); }
+.casc-step:first-child { margin-top:0; padding-top:4px; border-top:0; }
+.casc-step a { display:flex; justify-content:space-between; gap:8px; }
+.casc-step b { font-weight:700; letter-spacing:.06em; }
+.casc-sub { padding:8px 8px 2px; font-size:12px; line-height:18px; color:var(--muted); }
+.casc-part + .casc-part { margin-top:2px; }
+/* 과정 화면의 과목 제목: 과정 화면 머리와 같은 아이콘을 작게 쓰고, 위에 선을 두어 과목이 바뀌는 곳을 보인다. */
+.subject-section { display:flex; align-items:center; gap:10px; margin:44px 0 4px; padding-top:28px; border-top:1px solid var(--line); font-size:22px; color:var(--text); scroll-margin-top:72px; }
+.units > .subject-section:first-child { margin-top:8px; padding-top:0; border-top:0; }
+.subject-section .tree-icon { width:28px; height:28px; }
+.subject-section .count { margin-left:4px; }
+/* 과정 화면의 챕터 카드: 챕터마다 카드 하나에 강의 제목을 한 줄씩 모은다(사용자가 2026-12-24에 고름).
+   .units와 .lec-card는 공지 목록도 쓰므로 과정 화면의 목록(.unit-cards) 안에서만 상자를 없앤다. 폭이 모자라면 카드를 한 줄에 하나씩 놓는다 */
+.page-head:has(+ .unit-cards) { padding-bottom:22px; margin-bottom:20px; }
+.units.unit-cards { grid-template-columns:repeat(auto-fill, minmax(min(100%, max(320px, (100% - var(--gap)) / 2)), 1fr)); gap:var(--gap); --gap:14px; }
+.units.unit-cards > .subject-section { grid-column:1 / -1; margin:18px 0 0; padding:0; border:0; }
+.units.unit-cards > .subject-section:first-child { margin-top:0; }
+.units.unit-cards > .unit-block { min-width:0; padding:18px 20px 12px; border:1px solid var(--line); border-radius:12px; background:var(--panel, #fff); }
+.units.unit-cards .unit-anchor { scroll-margin-top:76px; }
+.units.unit-cards .unit-title { align-items:flex-start; font-size:17px; line-height:26px; }
+.units.unit-cards .unit-title .unit-code { flex:none; }
+.units.unit-cards .unit-outcome { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; margin-bottom:8px; font-size:13px; line-height:1.6; }
+.units.unit-cards .lec-cards { gap:0; border:0; }
+.units.unit-cards .lec-card { flex-wrap:nowrap; gap:8px; margin:0 -8px; padding:5px 8px; border:0; border-radius:8px; background:none; box-shadow:none; }
+.units.unit-cards .lec-card:hover { transform:none; background:var(--line-soft); box-shadow:none; }
+.units.unit-cards .lec-card-body strong { font-size:14.5px; font-weight:500; }
+.units.unit-cards :is(.lec-card-lock, .lec-card-open) { padding:0; background:none; }
+.units.unit-cards .lec-card-lock { color:var(--muted); }
+/* 접은 목차(넓은 화면에서 html.side-closed): 아이콘 아래에 이름을 적은 버튼만 남는다(사용자가 2026-12-24에 정함).
+   버튼은 분야별이다. 버튼의 높이는 50px이라 화면 높이 820에서 모두 보인다 */
+@media (min-width:1101px) {
+  html.side-closed .side-head { padding:14px 10px 12px; border-bottom:1px solid var(--line); }
+  html.side-closed .brand { justify-content:center; }
+  html.side-closed .brand-avatar { width:42px; height:42px; }
+  html.side-closed :is(.brand-text, .view-row, .side-search span, .side-search kbd) { display:none; }
+  html.side-closed .side-search { justify-content:center; height:34px; margin-top:12px; padding:0; }
+  html.side-closed .side-nav { padding:0 6px 6px; scrollbar-gutter:auto; scrollbar-width:none; }
+  html.side-closed .side-nav :is(.nav-label, .count, .tree-toggle, .tree-sub) { display:none; }
+  html.side-closed .side-nav .tree-item + .tree-item { margin-top:0; }
+  html.side-closed .side-nav .tree-row { display:block; }
+  html.side-closed .side-nav :is(#nav-tree, #nav-groups) .tree-row > .tree-link { position:relative; flex-direction:column; justify-content:center; gap:3px; min-height:50px; padding:4px 1px; font-size:12px; text-align:center; }
+  html.side-closed .side-nav :is(#nav-tree, #nav-groups) .tree-row .tree-name { flex:none; max-width:100%; margin-bottom:-2px; padding-bottom:2px; line-height:15px; }
+  html.side-closed #nav-tree .tree-row .tree-name { white-space:normal; word-break:keep-all; } /* 한 줄에 들어가지 않는 이름(Testing & Security)은 두 줄로 보인다 */
+  html.side-closed .side-nav .tree-icon { width:24px; height:24px; }
+  html.side-closed #nav-tree { padding-top:6px; }
+  html.side-closed #nav-groups { margin-top:6px; padding-top:6px; border-top:1px solid var(--line); }
+  html.side-closed .side-nav #nav-groups .tree-row > .tree-link { min-height:36px; }
+  html.side-closed #nav-groups .tree-item:has(.lec-link.current) > .tree-row > .tree-link { background:rgba(0, 0, 0, .06); }
+  html.side-closed .side-foot { padding:6px; }
+  html.side-closed .foot-more { flex-direction:column; justify-content:center; gap:3px; min-height:48px; padding:4px 1px; font-size:12px; line-height:15px; }
+  html.side-closed .foot-menu { left:calc(var(--side-w) + 8px); bottom:12px; max-height:calc(100vh - 24px); }
+}
+
+/* 목차의 챕터 줄과 강의 줄(좁은 화면의 목차와 넓은 화면의 오른쪽 창이 함께 쓴다. 사용자가 2026-12-19에 두 곳이 같은 모양이어야 한다고 정했다).
+   줄: 높이 38px 이상, 안쪽 여백 9px 8px, 글자 13.5px. 챕터 줄과 강의 줄이 같다.
+   강의는 챕터 아래로 세로선을 두고 들여 쓴다. 강의 번호 칸은 두 자리(99강)까지 30px이고, 세 자리가 있는 목록은 그 목록의 모든 줄이 38px(.n3)이다.
+   챕터와 강의의 제목은 한 줄에만 둔다. 한 줄에 들어가지 않는 제목은 끝을 …으로 줄이고 전체 제목은 title로 보인다(사용자 2026-12-21).
+   지금 보는 강의와 그 강의가 속한 챕터의 줄에는 옅은 바탕, 굵은 글자, 왼쪽의 강조색 막대가 똑같이 생긴다. */
+:is(#nav-tree .subject, .nav-casc) :is(.unit-btn, .unit-heading, .lec-link) { min-height:38px; box-sizing:border-box; padding:9px 8px; font-size:13.5px; line-height:20px; }
+:is(#nav-tree .subject, .nav-casc) .lec-list { margin-left:14px; padding-left:2px; }
+:is(#nav-tree .subject, .nav-casc) .lec-code { width:30px; min-width:0; line-height:20px; font-variant-numeric:tabular-nums; }
+:is(#nav-tree .subject, .nav-casc) .lec-list.n3 .lec-code { width:38px; }
+:is(#nav-tree .subject, .nav-casc) :is(.unit-name, .lec-name) { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:1; overflow:hidden; word-break:break-all; }
+:is(#nav-tree .subject, .nav-casc) .unit-btn svg, :is(#nav-tree .subject, .nav-casc) .lock-icon { margin-top:2px; }
+:is(#nav-tree .subject, .nav-casc) .unit-heading .count { margin-left:auto; }
+:is(#nav-tree .subject, .nav-casc) .unit.nav-here > .unit-btn { position:relative; background:rgba(0, 0, 0, .06); color:var(--text); font-weight:600; }
+:is(#nav-tree .subject, .nav-casc) .unit.nav-here > .unit-btn::before { content:""; position:absolute; left:3px; top:8px; bottom:8px; width:3px; border-radius:2px; background:var(--accent); }
+[data-theme="hex"] :is(#nav-tree .subject, .nav-casc) .unit.nav-here > .unit-btn::before { background:var(--grad); }
+:is(#nav-tree .subject, .nav-casc) .casc-part > .unit-btn { font-size:14px; font-weight:600; color:var(--text); }
+:is(#nav-tree .subject, .nav-casc) .casc-part > .unit-btn svg { margin-left:0; }
+.tree-item.casc-part:not(.open) > .unit-btn svg { transform:rotate(-90deg); }
+.casc-part > .unit-btn .count { margin:0 0 0 auto; }
+
+/* 층층이 쌓이는 목차 창(사용자가 2026-12-25에 말함): 목차의 과정 줄에서 챕터 층이 나오고, 챕터에 마우스를 올리면 그 위에 강의 층이 나온다.
+   색과 모양은 사이트에 이미 있는 것만 쓴다: 층은 「더 보기」 메뉴(바탕색, 가는 선, 14px 모서리), 챕터 번호는 과정 화면의 번호 칸, 강의 번호는 과정 화면의 강조색 번호, 과정의 단계는 「단계별」의 밑줄 탭.
+   고른 줄과 다음 층은 선으로 이어진다. 줄에 있는 이름은 다음 층에 다시 쓰지 않는다 */
+:root { --lay2:var(--bg); --lay3:var(--bg-soft); }
+html[data-theme="hex"] { --lay3:#f8f6fe; }
+.nav-casc.is-duo { --row-h:38px; --row-gap:4px; --card-in:40px; --card-out:16px; width:344px; max-height:540px; overflow:visible; padding:0; border:0; border-radius:14px; background:none; box-shadow:none; }
+/* 두 층은 같은 카드다: 앞 칸의 오른쪽 끝에 12px 겹쳐 얹고, 네 모서리와 선과 그림자가 같다. 왼쪽 안 여백 40px은 이어지는 선의 자리이고, 고른 줄은 오른쪽 끝에서 16px 안에 끝난다(왼쪽 목차의 줄과 같다) */
+.nav-casc.is-duo::before, .duo-right { box-sizing:border-box; border:1px solid var(--line); border-radius:14px; box-shadow:0 12px 32px -4px rgba(0, 0, 0, .16), 0 2px 6px rgba(0, 0, 0, .05); }
+.nav-casc.is-duo::before { content:""; position:absolute; z-index:0; inset:0; background:var(--lay2); }
+.nav-casc.is-duo > .nav-casc-list { display:flex; flex:1; min-height:0; overflow:visible; }
+.duo { display:flex; flex:1; min-width:0; min-height:0; list-style:none; }
+.duo-left { position:relative; z-index:2; width:100%; box-sizing:border-box; mask-image:linear-gradient(#000 calc(100% - 8px), transparent 0); padding:16px 0 25px var(--card-in); overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none; border-radius:14px; }
+/* 줄: 챕터와 강의의 줄 높이와 간격은 왼쪽 목차의 줄과 같다. 과목 제목도 같은 높이의 한 줄이고, 늘 위쪽 선(창의 윗선, 탭의 밑줄, 과목 사이의 선)에서 14px 아래에 있다 */
+.duo-part { margin:20px var(--card-out) var(--row-gap) 0; padding:0 0 0; font-size:16px; line-height:var(--row-h); font-weight:700; letter-spacing:-.01em; color:var(--text); }
+.duo-part:first-child { margin-top:0; padding-top:0; border-top:0; }
+.duo-pick { position:relative; display:flex; align-items:center; gap:8px; width:100%; height:var(--row-h); margin:0 0 var(--row-gap); padding:0 calc(var(--card-out) + 12px) 0 12px; border:0; border-radius:9px; background:none; font:inherit; font-size:14.5px; font-weight:500; color:var(--text); text-align:left; cursor:pointer; }
+html .duo-pick .unit-code { min-width:32px; height:auto; padding:0; border:0; border-radius:0; background:none; place-items:center start; font-size:12px; font-weight:500; color:var(--muted); }
+.duo-name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.duo-pick:is(.on, .here) { font-weight:600; }
+/* 지금 보는 강의의 챕터: 목차의 지금 위치와 같은 막대 */
+.duo-pick.here .duo-name::before { content:""; position:absolute; left:3px; top:9px; bottom:9px; width:3px; border-radius:2px; background:var(--accent); }
+.duo-none { padding:0 12px; font-size:13.5px; line-height:var(--row-h); color:var(--muted); }
+/* 강의 층: 고른 챕터가 있는 과목의 강의를 1강부터 모두 담는다. 챕터 이름은 화면 낭독기에만 읽힌다 */
+.duo-right { position:absolute; z-index:3; left:332px; width:448px; min-height:64px; padding:15px calc(var(--card-out) - var(--bar, 0px)) calc(12px + var(--tail, 0px)) var(--card-in); overflow-y:auto; overscroll-behavior:contain; scrollbar-gutter:stable; scrollbar-width:thin; scrollbar-color:rgba(0, 0, 0, .22) transparent; background:var(--lay3); }
+/* 아래에 더 있으면 끝 줄을 카드의 바탕색으로 흐린다. 두 층이 같다 */
+.duo-more { position:sticky; z-index:2; bottom:calc(var(--end) * -1); height:calc(32px + var(--end)); margin:calc(-32px - var(--end)) 0 0 calc(var(--card-in) * -1); border-radius:0 0 14px 14px; background:linear-gradient(transparent, var(--lay2) 32px); pointer-events:none; opacity:0; }
+.duo-right > .duo-more { --end:calc(12px + var(--tail, 0px)); margin-right:calc(var(--bar, 0px) - var(--card-out)); background:linear-gradient(transparent, var(--lay3) 32px); }
+.duo-left > .duo-more { --end:calc(25px + var(--tail, 0px)); }
+.more > .duo-more { opacity:1; }
+.duo-right[hidden] { display:none; }
+.duo-pane { display:none; }
+.duo-pane.on { display:block; }
+:is(#nav-tree .subject, .nav-casc).is-duo .lec-list { list-style:none; margin:0; padding:0; border:0; }
+:is(#nav-tree .subject, .nav-casc).is-duo .lec-link { align-items:center; min-height:var(--row-h); margin:0; padding:0 12px; border-radius:9px; gap:8px; font-size:13.5px; color:var(--text); }
+:is(#nav-tree .subject, .nav-casc).is-duo .lec-code { width:32px; font-size:12px; font-weight:500; color:var(--muted); font-variant-numeric:tabular-nums; }
+:is(#nav-tree .subject, .nav-casc).is-duo .lec-list > li { padding:0 0 var(--row-gap); }
+:is(#nav-tree .subject, .nav-casc).is-duo .lec-list > .duo-none { padding:0 12px var(--row-gap); }
+:is(#nav-tree .subject, .nav-casc).is-duo .lec-link .lock-icon { margin-top:0; opacity:.55; }
+/* 과정이 여럿인 분야: 챕터 층의 맨 위에서 과정의 단계를 고른다. 「단계별」, 「분야별」과 같은 밑줄 탭이다 */
+.nav-casc.is-duo .casc-head { position:relative; z-index:2; margin:0; padding:16px var(--card-out) 0 var(--card-in); border:0; }
+.casc-head[hidden] { display:none; }
+.nav-casc.is-duo .casc-tabs { display:flex; gap:24px; height:var(--row-h); border-bottom:1px solid var(--line); }
+.casc-tab { margin-bottom:-1px; padding:0; border:0; border-bottom:2px solid transparent; background:none; font:inherit; font-size:14.5px; color:var(--muted); cursor:pointer; }
+.casc-tab:hover { color:var(--text); }
+.casc-tab.on { border-bottom-color:var(--accent); color:var(--text); font-weight:600; }
+/* 고른 것은 색으로 알린다. 지금 보는 강의는 강조색 바탕에 흰 글자로 뒤집고, 고른 과정과 챕터도 같은 모양이다. 바탕은 강의 화면의 강의 종류 표시와 같은 강조색이다 */
+:is(#nav-tree .subject, .nav-casc).is-duo .lec-link.current { background:var(--accent); color:#fff; }
+.nav-casc.is-duo .lec-link.current::before { display:none; }
+:is(#nav-tree .subject, .nav-casc).is-duo .lec-link.current :is(.lec-code, .lock-icon) { color:inherit; opacity:1; }
+.duo-pick.on { z-index:0; color:#fff; }
+html .duo-pick.on .unit-code { color:inherit; opacity:1; }
+.duo-pick.on .duo-name::after { content:""; position:absolute; z-index:-1; inset:0 var(--card-out) 0 0; border-radius:9px; background:var(--accent); }
+.duo-pick.on.here .duo-name::before { display:none; }
+.nav-joined .side-nav .tree-item.nav-picked > .tree-row .tree-link { position:relative; z-index:0; border-radius:9px; background:none; box-shadow:none; color:#fff; }
+.nav-joined .side-nav .tree-item.nav-picked > .tree-row .tree-link::after { content:""; position:absolute; z-index:-1; inset:0; border-radius:9px; background:var(--accent); }
+.nav-joined .side-nav .tree-item.nav-picked > .tree-row .tree-link::before { display:none; }
+.nav-joined .side-nav .tree-item.nav-picked > .tree-row .tree-toggle { z-index:1; background:none; color:#fff; }
+.nav-joined .side-nav .tree-item.nav-picked > .tree-row .count { background:rgba(255, 255, 255, .22); color:inherit; }
+html:not([data-theme="claude"]).nav-joined .side-nav .tree-item.nav-picked > .tree-row .tree-icon { filter:brightness(0) invert(1); }
+@media (prefers-reduced-motion: no-preference) {
+  .nav-casc.is-duo, .duo-right { animation:layer-in .14s ease-out; }
+  @keyframes layer-in { from { opacity:0; } }
+}
+/* 고른 길을 잇는 선 */
+.nav-wires { position:fixed; z-index:47; inset:0; width:100%; height:100%; pointer-events:none; }
+.nav-wires path { fill:none; stroke:var(--accent); stroke-width:2; stroke-linecap:round; }
+@media (max-width: 1100px) { .nav-wires { display:none; } }
+/* 과목 전체 강의: 고른 챕터의 강의는 또렷하게, 나머지는 흐리게 */
+.duo-group.none:not(.in) { display:none; }
+.duo-group:not(.in) .lec-link:not(.current, :hover) { color:var(--muted) !important; }
+.duo-group:not(.in) .lec-link:not(:hover) .lock-icon { opacity:.6; }
+.duo-group.in .lec-link:not(.current) .lec-name { font-weight:500; }
+/* 고른 챕터의 강의 뒤에 까는 바탕. 안내 화면의 줄과 검색 결과에 쓰는 옅은 강조색이다 */
+.duo-group { position:relative; z-index:0; }
+.duo-group.in:not(.none)::before { content:""; position:absolute; z-index:-1; inset:0 0 var(--row-gap); border-radius:9px; background:var(--accent-soft); }
+/* 강의에 마우스를 올리면 과정, 챕터와 같은 진한 색이다. 그동안 지금 보는 강의는 과정, 챕터의 지금 위치와 같은 막대로 물러나, 한 층에 진한 줄은 늘 하나다 */
+.nav-casc.is-duo .lec-link:hover { background:var(--accent); }
+.nav-casc.is-duo .lec-link:hover, .duo-group .lec-link:hover > * { color:#fff !important; }
+.nav-casc.is-duo .lec-link:hover > * { opacity:1; }
+:is(#nav-tree .subject, .nav-casc).is-duo .duo-right:has(.lec-link:not(.current):hover) .lec-link.current { position:relative; background:none; color:var(--text); }
+:is(#nav-tree .subject, .nav-casc).is-duo .duo-right:has(.lec-link:not(.current):hover) .lec-link.current::before { content:""; display:block; position:absolute; left:3px; top:7px; bottom:7px; width:3px; border-radius:2px; background:var(--accent); }
+:is(#nav-tree .subject, .nav-casc).is-duo .duo-right:has(.lec-link:not(.current):hover) .lec-link.current .lec-code { color:var(--muted); }
