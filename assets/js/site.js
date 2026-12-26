@@ -31,6 +31,8 @@ var PLACE=[
 var SHOW_PENDING=['Swift Basics','Swift Developer','Swift Engineer','DB','Testing & Security','Cloud Engineer','IoT Engineer','ROS2'];
 // 강의 목록에 아직 없어 이름만 보이는 과정과 그 아이콘. 누르는 주소와 챕터가 없다. 강의 목록에 같은 이름의 과정이 생겨 공개되면 그 과정이 대신 보인다
 var NAME_ONLY={'DB':'database'};
+// 「더 보기」의 줄을 그리는 함수와, 줄을 넣을 자리. 자리는 startSite가 「더 보기」를 만들 때 정한다
+var menuHost=null,fillMenu=function(){};
 function placeOf(name){for(var i=0;i<PLACE.length;i++)if(PLACE[i][0]===name)return i;return -1;}
 // 목차 데이터의 과정을 위의 순서로 놓고 번호를 매긴다. 표에 없는 과정은 그 뒤에, 「개발 환경」은 맨 뒤에 둔다
 function arrange(d){
@@ -49,7 +51,7 @@ function arrange(d){
 }
 function subjectName(v,n){return /^[A-Z]\. /.test(v)?'과목 '+v:v&&n===1?'과목 A. '+v:v;}
 (function(){
-/* 목차 데이터(nav.json)로 과목 목록, 목차의 묶음, 탭의 수를 그린다. 저장해 둔 데이터로 먼저 그리고, 받은 데이터가 다르면 다시 그린다 */
+/* 목차 데이터(nav.json)로 과목 목록, 「더 보기」의 줄, 탭의 수를 그린다. 저장해 둔 데이터로 먼저 그리고, 받은 데이터가 다르면 다시 그린다 */
 var old=document.getElementById('nav-tree'),brand=document.querySelector('.sidebar .brand');if(!old||!brand)return;
 // 전에 올린 화면에는 옛 그리기 코드가 들어 있고, 그 코드는 데이터를 받은 뒤 목차를 한 번 더 그린다.
 // 목록을 새 요소로 바꿔 두면 옛 코드는 화면에서 빠진 목록에 그리므로 목차는 이 코드가 그린 것만 남는다.
@@ -60,6 +62,8 @@ if(side)side.setAttribute('aria-label','교육 과정');
 var menu=side&&side.querySelector('.nav-grid');if(menu)side.before(menu);
 // 「준비」 화면은 없앴다. 전에 올린 화면에 들어 있는 칸은 여기서 뺀다(요구 사항 42)
 var oldPrep=document.querySelector('.nav-cell[data-nav-count="prep"]');if(oldPrep)oldPrep.remove();
+// 수업 관리와 수업 일정은 「더 보기」로 옮겼다. 전에 올린 화면에 들어 있는 묶음은 여기서 뺀다(요구 사항 59)
+var oldGroups=document.getElementById('nav-groups');if(oldGroups)oldGroups.remove();
 // 목차 보기: 「단계별」은 배우는 순서대로 번호를 붙인 과정, 「분야별」은 Claude, Python처럼 같은 분야의 과정을 한 줄로 묶은 것이다.
 // 고른 보기는 이 브라우저에 기억한다. 두 단추는 스크롤 상자 밖에 두어 목차를 굴려도 제자리에 있다(요구 사항 40).
 // 화면마다 들어 있는 제목 「교육 과정」은 단계 제목과 겹치므로 뺀다(사용자가 2026-12-24에 정함)
@@ -78,7 +82,7 @@ if(side&&head&&head.className==='nav-label'){
   });
 }
 // 사이트를 새로 올린 뒤 10분까지는 브라우저가 저장해 둔 옛 스타일을 쓸 수 있다. site.css의 --nav-look이 이 값과 다르면 새로 받아 바꾼다
-var LOOK='54';
+var LOOK='55';
 if(getComputedStyle(document.documentElement).getPropertyValue('--nav-look').trim()!==LOOK)
   document.querySelectorAll('link[rel="stylesheet"][href*="/assets/css/site.css"],link[rel="stylesheet"][href*="/assets/css/course.css"]').forEach(function(l){
     var n=l.cloneNode();n.href=l.href.replace(/\?.*$/,'')+'?v=nav'+LOOK;n.onload=function(){l.remove();measureBar();};n.onerror=function(){n.remove();};l.after(n);
@@ -203,14 +207,43 @@ function rowItem(r){
   if(r.urls.length>1)li.querySelector('.tree-link').addEventListener('click',function(e){if(!wide.matches&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey){e.preventDefault();btn.click();}});
   return li;
 }
-function group(g){
-  var box=document.createElement('div');box.className='nav-group';box.setAttribute('data-group',g.id);
-  if(g.items.length===1){box.innerHTML=(g.label?'<p class="nav-label">'+esc(g.label)+'</p>':'')+'<ul class="tree"><li class="tree-item"><div class="tree-row"><a class="tree-link" href="'+esc(g.url)+'" title="'+esc(g.title)+(g.items[0].locked?' (비밀번호 필요)':'')+'"><i class="dot"></i><span class="tree-name">'+esc(g.title)+'</span></a></div></li></ul>';return box;}
-  /* 화면이 여럿인 묶음은 접은 채로 그리고, 화살표 단추로 펼친다(사용자 결정, 2026-12-15). 단추는 site.js가 문서 전체에서 받는 클릭으로 움직인다 */
-  var subs=g.items.map(function(p){return '<li><a class="lec-link" href="'+esc(p.url)+'" title="'+esc(p.title)+(p.locked?' (비밀번호 필요)':'')+'"><span class="lec-name">'+esc(p.title)+'</span></a></li>';}).join('');
-  box.innerHTML=(g.label?'<p class="nav-label">'+esc(g.label)+'</p>':'')+'<ul class="tree"><li class="tree-item"><div class="tree-row"><a class="tree-link" href="'+esc(g.url)+'" title="'+esc(g.title)+'"><i class="dot"></i><span class="tree-name">'+esc(g.title)+'</span><span class="count">'+esc(g.items.length)+'</span></a><button class="tree-toggle" type="button" aria-label="'+esc(g.title)+' 펼치기" aria-expanded="false">'+CHEV+'</button></div><ul class="tree-sub lec-list">'+subs+'</ul></li></ul>';
-  return box;
+// 「더 보기」의 줄: 인사이트와 공지의 구분(목차 데이터의 menu), 수업 관리와 수업 일정(groups). 화면의 이름과 주소는 데이터에서 오고 아이콘만 여기에서 정한다(요구 사항 42, 57, 58, 59).
+// 아이콘은 Tabler Icons 3.19.0(MIT License, Copyright (c) 2020-2024 Paweł Kuna, https://tabler.io/icons)의 모양이거나 그 선에 맞춰 그린 것이다
+var MENU_ICON={
+  insight:'<path d="M9 18h6"/><path d="M10 21h4"/><path d="M8.5 15a6 6 0 1 1 7 0c-.6 .5 -1 1.2 -1 2h-5c0 -.8 -.4 -1.5 -1 -2"/>',
+  a:'<path d="M3 19a9 9 0 0 1 9 0a9 9 0 0 1 9 0"/><path d="M3 6a9 9 0 0 1 9 0a9 9 0 0 1 9 0"/><path d="M3 6v13"/><path d="M12 6v13"/><path d="M21 6v13"/>',
+  b:'<rect x="4" y="4" width="6" height="16" rx="1.5"/><rect x="14" y="4" width="6" height="10" rx="1.5"/>',
+  c:'<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2z"/><path d="M9 13h6"/><path d="M9 17h6"/>',
+  d:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7v-2a2 2 0 0 1 2 -2h4a2 2 0 0 1 2 2v2"/>',
+  video:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9l5 3l-5 3z"/>',
+  'class':'<path d="M9 11l3 3l8 -8"/><path d="M20 12v6a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2h9"/>',
+  schedule:'<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M16 3v4"/><path d="M8 3v4"/><path d="M4 11h16"/>'
+};
+function menuCell(id,title,url,locked,on){
+  return '<a class="nav-cell'+(on?' current':'')+'" href="'+esc(url)+'" title="'+esc(title)+(locked?' (비밀번호 필요)':'')+'"'+(on?' aria-current="page"':'')+'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(MENU_ICON[id]||'<circle cx="12" cy="12" r="3"/>')+'</svg><span>'+esc(title)+'</span>'+(locked?'<i class="nav-lock">'+LOCK+'</i>':'')+'</a>';
 }
+// 공지 글(/notice/c-2/)을 보고 있으면 그 글의 구분(/notice/c/) 줄에 표시한다
+function inMenu(url){var p=pathOf(url);return location.pathname===p||location.pathname.indexOf(p.replace(/\/$/,'-'))===0;}
+fillMenu=function(){
+  if(!menuHost||!shown)return;
+  var links=menuHost.links,open=!!links.querySelector('.foot-group.open');
+  links.querySelectorAll('.foot-added').forEach(function(x){x.remove();});
+  var frag=document.createDocumentFragment();
+  function add(html,cls){var box=document.createElement('div');box.className='foot-added'+(cls?' '+cls:'');box.innerHTML=html;frag.appendChild(box);return box;}
+  (shown.menu||[]).forEach(function(m){add(menuCell(m.id,m.title,m.url,m.locked,inMenu(m.url)));});
+  (shown.groups||[]).forEach(function(g){
+    var here=g.items.some(function(p){return pathOf(p.url)===location.pathname;}),locked=g.items.every(function(p){return p.locked;}),cell=menuCell(g.id,g.title,g.url,locked,here);
+    if(g.items.length===1){add(cell);return;}
+    // 화면이 여럿인 묶음은 이름이 첫 화면으로 가고, 화살표가 화면 이름을 펼친다. 접은 채로 시작한다(사용자 결정, 2026-12-15). 단추는 문서 전체에서 받는 .tree-toggle의 누름으로 움직인다
+    add('<div class="tree-row">'+cell+'<button class="tree-toggle" type="button" aria-label="'+esc(g.title)+(open?' 접기':' 펼치기')+'" aria-expanded="'+open+'">'+CHEV+'</button></div><ul class="tree-sub lec-list">'+g.items.map(function(p){
+      var on=pathOf(p.url)===location.pathname;
+      return '<li><a class="lec-link'+(on?' current':'')+'" href="'+esc(p.url)+'" title="'+esc(p.title)+(p.locked?' (비밀번호 필요)':'')+'"'+(on?' aria-current="page"':'')+'><span class="lec-name">'+esc(p.title)+'</span></a></li>';
+    }).join('')+'</ul>','tree-item foot-group'+(open?' open':''));
+  });
+  links.insertBefore(frag,menuHost.before);
+  if(menuHost.notice)menuHost.notice.hidden=!!shown.menu;
+  menuHost.mark();
+};
 function render(d){
   if(!d||!d.topics)return;
   arrange(d);
@@ -230,18 +263,7 @@ function render(d){
   rest.forEach(function(t){frag.appendChild(item(t));});
   while(ul.firstChild)ul.removeChild(ul.firstChild);
   ul.appendChild(frag);
-  var gb=document.getElementById('nav-groups');
-  if(gb&&Array.isArray(d.groups)){
-    var go=gb.getAttribute('data-open'),gown=null,gk=gb.children;
-    for(var j=0;j<gk.length;j++)if(gk[j].getAttribute('data-group')===go)gown=gk[j];
-    var gf=document.createDocumentFragment();
-    d.groups.forEach(function(g){
-      if(gown&&g.id===go){var gc=gown.querySelector('.tree-row .count');if(gc)gc.textContent=g.items.length;gf.appendChild(gown);}
-      else gf.appendChild(group(g));
-    });
-    while(gb.firstChild)gb.removeChild(gb.firstChild);
-    gb.appendChild(gf);
-  }
+  fillMenu();
   document.querySelectorAll('[data-nav-count]').forEach(function(el){
     var k=el.getAttribute('data-nav-count'),n=d[k];if(typeof n!=='number')return;
     el.title=el.getAttribute('data-nav-title')+' '+n+el.getAttribute('data-nav-unit');
@@ -300,13 +322,13 @@ function startSite() {
   if (sideOpen) sideOpen.addEventListener('click', function () { setSide(false); if (sideClose) sideClose.focus(); });
   if (root.classList.contains('side-closed')) setSide(true);
 
-  // 「더 보기」: 위쪽 메뉴(전체, 공지, 모양, 이전)와 스타일, 시작 화면, 로그아웃을 목차 맨 아래 버튼 하나에 모은다(요구 사항 42).
+  // 「더 보기」: 위쪽 메뉴(전체, 모양, 이전)와 인사이트, 공지의 구분, 수업 관리, 수업 일정(fillMenu가 그린다), 스타일, 시작 화면, 로그아웃을 목차 맨 아래 버튼 하나에 모은다(요구 사항 42).
   // 홈은 로고가 맡는다. 이미 올린 화면에도 같게 보이도록, 화면에 들어 있는 칸을 여기서 옮긴다
   (function () {
     var side = document.getElementById('sidebar'), grid = side && side.querySelector('.nav-grid'), foot = side && side.querySelector('.side-foot');
     if (!grid || !foot) return;
     var NAMES = { '전체': '전체 강의', '모양': '모양 보기', '이전': '이전 강의 자료' };
-    var menu = document.createElement('div'), links = document.createElement('div'), btn = document.createElement('button');
+    var menu = document.createElement('div'), links = document.createElement('div'), btn = document.createElement('button'), last = null;
     menu.className = 'foot-menu'; menu.id = 'foot-menu'; menu.hidden = true;
     links.className = 'foot-links';
     menu.appendChild(links);
@@ -319,18 +341,65 @@ function startSite() {
       var name = cell.querySelector('span'), word = name ? name.textContent.trim() : '';
       if (word === '홈') return;
       if (name) name.textContent = NAMES[word] || word;
+      if (word === '이전') last = cell;
       if (word === '모양' && picker) { cell.setAttribute('aria-label', cell.title || '모양 보기'); row.appendChild(cell); } else links.appendChild(cell);
     });
     grid.remove();
-    btn.type = 'button'; btn.className = 'foot-more' + (menu.querySelector('.nav-cell.current') ? ' current' : '');
+    btn.type = 'button'; btn.className = 'foot-more';
     btn.setAttribute('aria-controls', 'foot-menu'); btn.setAttribute('aria-expanded', 'false');
     btn.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg><span>더 보기</span>';
+    menuHost = { links: links, before: last, notice: links.querySelector('.nav-cell[data-nav-count="notice"]'),
+      mark: function () { btn.classList.toggle('current', !!menu.querySelector('.nav-cell.current')); } };
+    menuHost.mark(); fillMenu();
     foot.appendChild(btn); foot.appendChild(menu); foot.classList.add('ready');
+    // 펼친 줄이 창의 보이는 자리 밖에 있으면 보일 만큼 굴린다
+    links.addEventListener('click', function (e) {
+      var group = e.target.closest('.tree-toggle') && e.target.closest('.foot-group');
+      if (group) setTimeout(function () { if (group.classList.contains('open')) group.scrollIntoView({ block: 'nearest' }); });
+    });
     function set(open) { menu.hidden = !open; btn.setAttribute('aria-expanded', String(open)); }
     btn.addEventListener('click', function () { set(menu.hidden); });
     document.addEventListener('click', function (e) { if (!menu.hidden && !foot.contains(e.target)) set(false); }, true);
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !menu.hidden) { set(false); btn.focus(); } });
   })();
+
+  // 참고 영상: 공지의 탭을 처음 열 때나 참고 영상 화면(/notice/video/)을 열 때 잠긴 영상 쪽(/notice-videos/)을 iframe에 불러오고, 높이를 그 쪽의 내용 높이에 맞춘다.
+  // 같은 사이트의 쪽이라 내용 높이를 읽을 수 있고, 비밀번호 창에서 영상 줄로 바뀌어도 맞추도록 탭이 열린 동안 잰다(공지 설계 education-notice-page (7))
+  function openFrame(pn) {
+    var f = pn.querySelector('iframe.nt-video-frame');
+    if (!f) return;
+    if (!f.getAttribute('src')) f.setAttribute('src', f.getAttribute('data-src'));
+    if (f._fit) return;
+    function fit() {
+      if (pn.hidden) return;
+      try {
+        var d = f.contentDocument;
+        if (d && d.body) dressLock(d);
+        var h = d && d.body ? d.body.scrollHeight : 0;
+        if (h && Math.abs(h - f.offsetHeight) > 4) f.style.height = h + 'px';
+      } catch (e) { clearInterval(f._fit); }
+    }
+    // 창이 열리자마자 테마 색이 보이게 불러온 때에도 한 번 맞춘다
+    f.addEventListener('load', fit);
+    f._fit = setInterval(fit, 400);
+  }
+  // 이미 올린 비밀번호 창에는 테마 스타일이 없다. 이 화면이 쓰는 스타일과 lock.css를 창에 넣어 색과 너비를 맞춘다.
+  // 새로 잠근 창은 site-encrypt.mjs가 같은 스타일을 넣어 두므로 테마 값만 맞춘다
+  function dressLock(d) {
+    if (!d.querySelector('.staticrypt-form')) return;
+    d.documentElement.setAttribute('data-theme', root.getAttribute('data-theme') || 'claude');
+    if (d.querySelector('link[href*="/css/lock.css"]')) return;
+    document.querySelectorAll('link[rel="stylesheet"]').forEach(function (l) {
+      if (!/\/css\/(site|themes\/\w+)\.css|pretendard/.test(l.href)) return;
+      d.head.appendChild(d.importNode(l, true));
+      if (!/\/css\/site\.css/.test(l.href)) return;
+      var lock = d.importNode(l, true);
+      lock.href = l.href.replace('/site.css', '/lock.css');
+      d.head.appendChild(lock);
+    });
+  }
+  var videoPage = document.querySelector('.units > .nt-video-frame');
+  if (videoPage) openFrame(videoPage.parentNode);
 
   // 공지 목록의 구분 탭: 고른 탭의 구분만 보이고 주소 끝을 #unit-<구분>으로 바꾼다. 주소 끝이 그 꼴이면 그 탭을 연다(공지 설계 "공지 영역과 문서형 화면" (1))
   document.querySelectorAll('.nt-tablist').forEach(function (list) {
@@ -341,41 +410,6 @@ function startSite() {
         t.setAttribute('aria-selected', on ? 'true' : 'false'); t.tabIndex = on ? 0 : -1;
         if (pn) pn.hidden = !on;
         if (on && pn) openFrame(pn);
-      });
-    }
-    // 참고 영상 탭: 탭을 처음 열 때 잠긴 영상 쪽(/notice-videos/)을 iframe에 불러오고, 높이를 그 쪽의 내용 높이에 맞춘다.
-    // 같은 사이트의 쪽이라 내용 높이를 읽을 수 있고, 비밀번호 창에서 영상 줄로 바뀌어도 맞추도록 탭이 열린 동안 잰다(공지 설계 education-notice-page (7))
-    function openFrame(pn) {
-      var f = pn.querySelector('iframe.nt-video-frame');
-      if (!f) return;
-      if (!f.getAttribute('src')) f.setAttribute('src', f.getAttribute('data-src'));
-      if (f._fit) return;
-      function fit() {
-        if (pn.hidden) return;
-        try {
-          var d = f.contentDocument;
-          if (d && d.body) dressLock(d);
-          var h = d && d.body ? d.body.scrollHeight : 0;
-          if (h && Math.abs(h - f.offsetHeight) > 4) f.style.height = h + 'px';
-        } catch (e) { clearInterval(f._fit); }
-      }
-      // 창이 열리자마자 테마 색이 보이게 불러온 때에도 한 번 맞춘다
-      f.addEventListener('load', fit);
-      f._fit = setInterval(fit, 400);
-    }
-    // 이미 올린 비밀번호 창에는 테마 스타일이 없다. 이 화면이 쓰는 스타일과 lock.css를 창에 넣어 색과 너비를 맞춘다.
-    // 새로 잠근 창은 site-encrypt.mjs가 같은 스타일을 넣어 두므로 테마 값만 맞춘다
-    function dressLock(d) {
-      if (!d.querySelector('.staticrypt-form')) return;
-      d.documentElement.setAttribute('data-theme', root.getAttribute('data-theme') || 'claude');
-      if (d.querySelector('link[href*="/css/lock.css"]')) return;
-      document.querySelectorAll('link[rel="stylesheet"]').forEach(function (l) {
-        if (!/\/css\/(site|themes\/\w+)\.css|pretendard/.test(l.href)) return;
-        d.head.appendChild(d.importNode(l, true));
-        if (!/\/css\/site\.css/.test(l.href)) return;
-        var lock = d.importNode(l, true);
-        lock.href = l.href.replace('/site.css', '/lock.css');
-        d.head.appendChild(lock);
       });
     }
     list.addEventListener('click', function (e) {
@@ -643,7 +677,7 @@ function startSite() {
       document.querySelectorAll('.side-nav .tree-item').forEach(function(x){ x.classList.toggle('nav-picked', x === li); });
       mark(li);
       panel.style.setProperty('--c', r.color || '');
-      // 과정의 이름은 이어진 줄에 있으므로 층 안에 다시 쓰지 않는다. 층이 아닌 창(수업 관리)에만 이름을 적는다
+      // 과정의 이름은 이어진 줄에 있으므로 층 안에 다시 쓰지 않는다. 층이 아닌 창(챕터가 없는 과정)에만 이름을 적는다
       head.textContent = '';
       picked = null; wire();
       var steps = [], choose = null, two = true;
@@ -708,17 +742,10 @@ function startSite() {
       lf.style.setProperty('--tail', (end && !head.hidden ? Math.max(0, box.bottom - end) : 0) + 'px');
       more(lf);
     }
-    function rowAt(target) { return target.closest && target.closest('#nav-tree > li > .tree-row, html.side-closed #nav-groups .tree-item > .tree-row'); }
+    function rowAt(target) { return target.closest && target.closest('#nav-tree > li > .tree-row'); }
     // 이 줄이 옆 창을 여는 줄인지 본다
     function opens(row) {
-      if (!row || narrow()) return false;
-      // 접은 목차에는 아래로 펼칠 자리가 없으므로, 화면이 여럿인 「수업 관리」도 옆 창에 연다
-      var pages = row && !row.parentNode.fillList && row.parentNode.querySelector('.lec-list');
-      if (pages) {
-        row.parentNode.courseRow = {name: row.querySelector('.tree-name').textContent, urls: []};
-        row.parentNode.fillList = function (to) { to.innerHTML = pages.innerHTML; };
-      }
-      return !!row.parentNode.fillList && (tree.contains(row) || root.classList.contains('side-closed'));
+      return !!row && !narrow() && !!row.parentNode.fillList;
     }
     // 마우스를 줄에 잠깐 올려 두면 누르지 않아도 창이 뜬다. 스쳐 지나갈 때는 뜨지 않는다.
     // 창 쪽으로 가는 동안에는 다른 줄 위를 지나도 바뀌거나 닫히지 않는다. 손가락과 펜은 누를 때만 연다
