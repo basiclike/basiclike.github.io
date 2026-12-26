@@ -4,7 +4,7 @@
 // 새 화면은 목차 바로 뒤에서 이 파일을 불러 목차를 먼저 그리고, 나머지 동작은 문서를 다 읽은 뒤에 시작한다
 // 과목 이름 앞에 「과목 A.」를 붙인다. 과목이 하나라 알파벳이 없는 과정도 A로 적는다
 // 목차의 자리: 과정마다 [이름, 「단계별」의 단계 제목, 「분야별」의 묶음 제목, 「분야별」의 이름 아래 한 줄]을 배우는 순서대로 적는다.
-// 앞으로 공개할 과정(Swift, DB, Testing & Security, Cloud, IoT)의 자리도 미리 적어 두었다. 강의를 하나라도 공개하면 그 자리에 저절로 나오고 번호도 다시 매겨진다.
+// 아직 강의를 공개하지 않은 과정의 자리도 적는다. 아래 SHOW_PENDING에 적으면 「비공개」로 보이고, 적지 않으면 강의를 하나라도 공개한 뒤에 나온다. 번호는 보이는 과정만 센다.
 // 아래 한 줄은 강의 하나의 이름이 아니라 과정 전체를 나타내는 넓은 말이다. 한 줄로 묶은 과정(Claude, Python, Swift)은 공개한 마지막 단계의 말을 쓴다
 var PLACE=[
   ['AI Native','AI와 시작하기','클로드와 분석·설계','개발자의 성장, 컴퓨터의 원리'],
@@ -27,15 +27,24 @@ var PLACE=[
   ['ROS2','다른 언어와 로봇','클로드와 구현','로봇 제어, 자율주행']
 ];
 // 공개한 강의가 없는 과정은 목차에 넣지 않는다. 여기 적은 과정만 「비공개」로 보인다
-var SHOW_PENDING=['ROS2'];
+// 게시 프로그램이 이 목록을 읽어, 공통 부분을 올릴 때 그 과정의 이름과 챕터를 목차 데이터에 넣는다(요구 사항 54)
+var SHOW_PENDING=['Swift Basics','Swift Developer','Swift Engineer','DB','Testing & Security','Cloud Engineer','IoT Engineer','ROS2'];
+// 강의 목록에 아직 없어 이름만 보이는 과정과 그 아이콘. 누르는 주소와 챕터가 없다. 강의 목록에 같은 이름의 과정이 생겨 공개되면 그 과정이 대신 보인다
+var NAME_ONLY={'DB':'database'};
 function placeOf(name){for(var i=0;i<PLACE.length;i++)if(PLACE[i][0]===name)return i;return -1;}
 // 목차 데이터의 과정을 위의 순서로 놓고 번호를 매긴다. 표에 없는 과정은 그 뒤에, 「개발 환경」은 맨 뒤에 둔다
 function arrange(d){
   if(!d||!d.topics)return d;
+  SHOW_PENDING.forEach(function(name){
+    var like=d.topics.filter(function(t){return t.icon;})[0];
+    if(!NAME_ONLY[name]||!like||d.topics.some(function(t){return t.name===name;}))return;
+    d.topics.push({name:name,label:name,nameOnly:true,pending:true,count:0,groups:[],tree:[],color:'#4a6fa5',icon:like.icon.map(function(src,i){
+      return src.replace(/\/assets\/img\/.*$/,'/assets/img/'+['topics','topics-ink','topics-claude'][i]+'/'+NAME_ONLY[name]+'.svg');})});
+  });
   function rank(t){var i=placeOf(t.name);return t.apart?2000:i<0?1000:i;}
   var n=0,ts=d.topics.filter(function(t){return !t.pending||SHOW_PENDING.indexOf(t.name)>=0;}).map(function(t,i){return {t:t,i:i};})
     .sort(function(a,b){return rank(a.t)-rank(b.t)||a.i-b.i;}).map(function(x){return x.t;});
-  ts.forEach(function(t){if(!t.apart&&!t.external&&t.url)t.label=(++n)+'. '+t.name;});
+  ts.forEach(function(t){if(!t.apart&&!t.external&&(t.url||t.nameOnly))t.label=(++n)+'. '+t.name;});
   d.topics=ts;return d;
 }
 function subjectName(v,n){return /^[A-Z]\. /.test(v)?'과목 '+v:v&&n===1?'과목 A. '+v:v;}
@@ -69,7 +78,7 @@ if(side&&head&&head.className==='nav-label'){
   });
 }
 // 사이트를 새로 올린 뒤 10분까지는 브라우저가 저장해 둔 옛 스타일을 쓸 수 있다. site.css의 --nav-look이 이 값과 다르면 새로 받아 바꾼다
-var LOOK='53';
+var LOOK='54';
 if(getComputedStyle(document.documentElement).getPropertyValue('--nav-look').trim()!==LOOK)
   document.querySelectorAll('link[rel="stylesheet"][href*="/assets/css/site.css"],link[rel="stylesheet"][href*="/assets/css/course.css"]').forEach(function(l){
     var n=l.cloneNode();n.href=l.href.replace(/\?.*$/,'')+'?v=nav'+LOOK;n.onload=function(){l.remove();measureBar();};n.onerror=function(){n.remove();};l.after(n);
@@ -108,7 +117,7 @@ function partsOf(t,step){
   var tree=t.tree||[],gs=(t.groups||[]).length?t.groups:[{name:''}];
   return gs.map(function(g){return {name:subjectName(g.name,gs.length),step:step||'',url:t.url,groups:[{name:'',units:g.id?tree.filter(function(u){return u.group===g.id;}):tree}]};});
 }
-function rowOf(t){return {slugs:[t.slug],place:PLACE[placeOf(t.name)]||[],urls:[t.url],url:t.url,label:t.label,name:t.name||t.label,color:t.color,icon:t.icon,count:t.count,apart:t.apart,parts:partsOf(t)};}
+function rowOf(t){return {slugs:[t.slug],place:PLACE[placeOf(t.name)]||[],urls:t.url?[t.url]:[],url:t.url,label:t.label,name:t.name||t.label,color:t.color,icon:t.icon,count:t.count,apart:t.apart,parts:partsOf(t)};}
 // 이름이 「Claude Basics」, 「Claude Developer」처럼 앞말이 같고 뒷말이 단계인 과정은 앞말 하나의 줄로 묶는다
 var STEP=/^(.+) (Basics|Developer|Engineer)$/;
 function family(t){var m=!t.apart&&STEP.exec(t.name||'');return m?{name:m[1],step:m[2]}:null;}
@@ -180,8 +189,8 @@ function rowItem(r){
   var make=!folded()&&view==='subject'&&(r.make||r.place[3]);
   li.className='tree-item subject'+(open?' open nav-here':'');
   if(r.color)li.style.setProperty('--c',r.color);
-  li.innerHTML='<div class="tree-row subject-part"><a class="tree-link'+(here||page?' current':'')+'" href="'+esc(home)+'" title="'+esc(r.label)+'"'+(page?' aria-current="page"':'')+'>'+icon(r)
-    +(make?'<span class="tree-text"><span class="tree-name">'+esc(r.label)+'</span><span class="tree-make">'+esc(make)+'</span></span>':'<span class="tree-name">'+esc(r.label)+'</span>')+'<span class="count">'+(r.count||'비공개')+'</span></a>'
+  li.innerHTML='<div class="tree-row subject-part">'+(home?'<a class="tree-link'+(here||page?' current':'')+'" href="'+esc(home)+'"':'<span class="tree-link" aria-disabled="true"')+' title="'+esc(r.label)+'"'+(page?' aria-current="page"':'')+'>'+icon(r)
+    +(make?'<span class="tree-text"><span class="tree-name">'+esc(r.label)+'</span><span class="tree-make">'+esc(make)+'</span></span>':'<span class="tree-name">'+esc(r.label)+'</span>')+'<span class="count">'+(r.count||'비공개')+'</span>'+(home?'</a>':'</span>')
     +(has?'<button class="tree-toggle" type="button" aria-label="'+esc(r.name)+(open?' 접기':' 펼치기')+'" aria-expanded="'+open+'">'+CHEV+'</button>':'')+'</div>';
   if(!has)return li;
   var list=document.createElement('ul');list.className='tree-sub subject-mobile';li.appendChild(list);
@@ -207,7 +216,7 @@ function render(d){
   arrange(d);
   topics=d.topics;
   shown=d;
-  var frag=document.createDocumentFragment(),own=d.topics.filter(function(t){return !t.external&&t.url;}),rest=d.topics.filter(function(t){return t.external||!t.url;});
+  var frag=document.createDocumentFragment(),own=d.topics.filter(function(t){return !t.external&&(t.url||t.nameOnly);}),rest=d.topics.filter(function(t){return t.external||!(t.url||t.nameOnly);});
   var rows=folded()||view==='subject'?subjectRows(own):own.map(rowOf);
   var stage='';
   function title(name){var h=document.createElement('li');h.className='nav-label';h.textContent=name;frag.appendChild(h);}
@@ -425,7 +434,7 @@ function startSite() {
       var out = { topic: null, unit: null, lec: null }, path = location.pathname;
       if (!data || !data.topics) return out;
       data.topics.forEach(function (t) {
-        var base = t.external ? '' : pathOf(t.url);
+        var base = t.external || !t.url ? '' : pathOf(t.url);
         if (base && path.indexOf(base) === 0) out.topic = t;
         (t.tree || []).forEach(function (u) { u.lecs.forEach(function (l) { if (l.u && pathOf(l.u) === path) { out.topic = t; out.unit = u; out.lec = l; } }); });
       });
