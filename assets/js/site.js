@@ -222,15 +222,19 @@ var MENU_ICON={
 function menuCell(id,title,url,locked,on){
   return '<a class="nav-cell'+(on?' current':'')+'" href="'+esc(url)+'" title="'+esc(title)+(locked?' (비밀번호 필요)':'')+'"'+(on?' aria-current="page"':'')+'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(MENU_ICON[id]||'<circle cx="12" cy="12" r="3"/>')+'</svg><span>'+esc(title)+'</span>'+(locked?'<i class="nav-lock">'+LOCK+'</i>':'')+'</a>';
 }
-// 공지 글(/notice/c-2/)을 보고 있으면 그 글의 구분(/notice/c/) 줄에 표시한다
-function inMenu(url){var p=pathOf(url);return location.pathname===p||location.pathname.indexOf(p.replace(/\/$/,'-'))===0;}
+// 공지 글(/notice/c-2/)을 보고 있으면 그 글의 구분(/notice/c/) 줄에 표시한다.
+// 인사이트 강의의 주소는 /insight/로 시작하지 않으므로, 목차 데이터가 그 줄에 적어 둔 강의의 주소(pages)와도 견준다
+function inMenu(url,pages){
+  var p=pathOf(url);
+  return location.pathname===p||location.pathname.indexOf(p.replace(/\/$/,'-'))===0||(pages||[]).some(function(u){return pathOf(u)===location.pathname;});
+}
 fillMenu=function(){
   if(!menuHost||!shown)return;
   var links=menuHost.links,open=!!links.querySelector('.foot-group.open');
   links.querySelectorAll('.foot-added').forEach(function(x){x.remove();});
   var frag=document.createDocumentFragment();
   function add(html,cls){var box=document.createElement('div');box.className='foot-added'+(cls?' '+cls:'');box.innerHTML=html;frag.appendChild(box);return box;}
-  (shown.menu||[]).forEach(function(m){add(menuCell(m.id,m.title,m.url,m.locked,inMenu(m.url)));});
+  (shown.menu||[]).forEach(function(m){add(menuCell(m.id,m.title,m.url,m.locked,inMenu(m.url,m.pages)));});
   (shown.groups||[]).forEach(function(g){
     var here=g.items.some(function(p){return pathOf(p.url)===location.pathname;}),locked=g.items.every(function(p){return p.locked;}),cell=menuCell(g.id,g.title,g.url,locked,here);
     if(g.items.length===1){add(cell);return;}
@@ -784,7 +788,8 @@ function startSite() {
       }
       clearTimeout(openTimer); want = null;
       if (!openLi || !byHover) return;
-      if (e.target.closest && e.target.closest('.side-nav')) { clearTimeout(shutTimer); shutTimer = 0; }
+      // 창을 열지 못하는 과정 줄(이름만 보이는 DB)로 옮겼으면 목차 안이어도 앞의 창을 닫는다
+      if (!(row && !opens(row)) && e.target.closest && e.target.closest('.side-nav')) { clearTimeout(shutTimer); shutTimer = 0; }
       else if (toPanel || !shutTimer) shutSoon();
     });
     document.documentElement.addEventListener('pointerleave', function () { stopHover(); trail = []; if (openLi && byHover) shutSoon(); });
